@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="description" content="Game an toàn giao thông: nghiêng điện thoại để lái xe máy qua giờ cao điểm, né chướng ngại vật và học luật giao thông trên đường về nhà." />
+  <title>Helmet Hero – Về nhà an toàn</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="frame">
+    <canvas id="game" aria-label="Màn chơi Helmet Hero"></canvas>
+
+    <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
+    <button id="brakeBtn" class="brake hidden" aria-label="Phanh">PHANH</button>
+
+    <section id="start" class="screen">
+      <img class="logo" src="icon.svg" alt="" width="88" height="88" />
+      <h1>Helmet Hero</h1>
+      <p class="tagline">Về nhà an toàn giữa giờ cao điểm</p>
+      <div class="actions">
+        <button id="playTilt" class="btn primary">Chơi bằng nghiêng máy</button>
+        <button id="playTouch" class="btn">Chơi bằng chạm</button>
+      </div>
+      <p class="keys">Máy tính: ← → chuyển làn, ↓ hoặc Space để phanh</p>
+      <p id="bestStart" class="best"></p>
+      <p class="warn">Không chơi khi đang lái xe.</p>
+    </section>
+
+    <section id="calibrate" class="screen hidden">
+      <h2>Cầm máy như cầm tay lái</h2>
+      <p>Giữ máy ở tư thế thoải mái và yên tay. Nghiêng trái, phải để lách; giữ màn hình để phanh.</p>
+      <div id="countdown" class="countdown">3</div>
+    </section>
+
+    <section id="pause" class="screen hidden">
+      <h2>Tạm dừng</h2>
+      <div class="actions">
+        <button id="resumeBtn" class="btn primary">Chơi tiếp</button>
+        <button id="quitBtn" class="btn">Về màn hình chính</button>
+      </div>
+    </section>
+
+    <section id="over" class="screen hidden">
+      <h2 id="overTitle">Hết lượt</h2>
+      <div class="stats">
+        <div><span id="overScore">0</span><small>điểm</small></div>
+        <div><span id="overDistance">0</span><small>mét</small></div>
+        <div><span id="overGood">0</span><small>lần đi đúng luật</small></div>
+      </div>
+      <p id="overBest" class="best"></p>
+      <h3 id="mistakesTitle">Lỗi cần nhớ</h3>
+      <ul id="mistakes" class="mistakes"></ul>
+      <div class="actions">
+        <button id="againBtn" class="btn primary">Chơi lại</button>
+        <button id="shareBtn" class="btn">Chia sẻ điểm</button>
+        <button id="homeBtn" class="btn ghost">Màn hình chính</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="rotate" class="rotate">Xoay dọc điện thoại để chơi</div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

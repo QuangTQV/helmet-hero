@@ -1,0 +1,12 @@
+{
+  "name": "helmet-hero",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game an toàn giao thông trên điện thoại: nghiêng máy để lái xe máy qua giờ cao điểm và học luật giao thông.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}

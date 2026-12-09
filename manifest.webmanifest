@@ -1,0 +1,12 @@
+{
+  "name": "Helmet Hero – Về nhà an toàn",
+  "short_name": "Helmet Hero",
+  "description": "Game an toàn giao thông: lái xe máy qua giờ cao điểm và học luật giao thông.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#1b2a26",
+  "theme_color": "#0f766e",
+  "lang": "vi",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
