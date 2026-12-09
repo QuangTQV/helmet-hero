@@ -1,23 +1,41 @@
 // Điều khiển: nghiêng máy (con quay hồi chuyển), chạm màn hình và bàn phím.
-// Trả về một đối tượng mà main.js đọc mỗi khung hình: { steer, laneShift, brake }.
+// Trả về một đối tượng mà main.js đọc mỗi khung hình: { aim, laneShift, brake }.
 
-const DEADZONE = 0.1;
-/** Nghiêng 20° là bẻ lái hết cỡ. */
-const FULL_TILT_DEG = 20;
+/** Độ nhạy: nghiêng bao nhiêu độ thì xe ra tới làn ngoài cùng. */
+export const SENSITIVITY = { low: 28, mid: 20, high: 14 };
+const SENS_KEY = 'helmet-hero:sensitivity';
+/** Vùng chết nhỏ quanh vị trí giữa để xe đứng yên khi tay hơi run. */
+const DEADZONE_DEG = 1.5;
+
+/**
+ * Góc nghiêng ngang (như xoay vô lăng), tính từ beta/gamma qua vector trọng lực.
+ * Ổn định ở mọi tư thế cầm máy, kể cả dựng gần thẳng đứng — lúc đó gamma thô nhảy lung tung.
+ */
+export function rollDeg(beta, gamma) {
+  const r = Math.PI / 180;
+  const v = Math.sin(gamma * r) * Math.cos(beta * r);
+  return Math.asin(Math.max(-1, Math.min(1, v))) / r;
+}
 
 export function createInput() {
-  const state = { steer: 0, laneShift: 0, brake: false, mode: 'touch' };
+  const state = { aim: null, laneShift: 0, brake: false, mode: 'touch' };
   let baseline = 0;
-  let lastGamma = null;
+  let filtered = 0;
+  let hasData = false;
+  const recent = [];
+  let maxDeg = SENSITIVITY[localStorage.getItem(SENS_KEY)] ?? SENSITIVITY.mid;
   const keysDown = new Set();
 
   window.addEventListener('deviceorientation', (e) => {
-    if (e.gamma == null) return;
-    lastGamma = e.gamma;
+    if (e.gamma == null || e.beta == null) return;
+    const roll = rollDeg(e.beta, e.gamma);
+    hasData = true;
+    recent.push(roll);
+    if (recent.length > 12) recent.shift();
     if (state.mode !== 'tilt') return;
-    const raw = (e.gamma - baseline) / FULL_TILT_DEG;
-    const v = Math.abs(raw) < DEADZONE ? 0 : Math.max(-1, Math.min(1, raw));
-    state.steer = state.steer * 0.6 + v * 0.4; // làm mượt
+    filtered += (roll - baseline - filtered) * 0.55; // lọc rung tay, vẫn nhạy
+    const mag = Math.max(0, Math.abs(filtered) - DEADZONE_DEG);
+    state.aim = (Math.sign(filtered) * mag) / (maxDeg - DEADZONE_DEG);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -37,21 +55,28 @@ export function createInput() {
 
   return {
     state,
-    /** Lấy góc hiện tại làm vị trí "đứng thẳng". */
+    /** Lấy tư thế đang cầm (trung bình vài mẫu gần nhất) làm vị trí giữa. */
     calibrate() {
-      if (lastGamma != null) baseline = lastGamma;
+      if (!recent.length) return;
+      baseline = recent.reduce((a, b) => a + b, 0) / recent.length;
+      filtered = 0;
+      if (state.mode === 'tilt') state.aim = 0;
     },
-    hasTiltData: () => lastGamma != null,
+    hasTiltData: () => hasData,
+    getSensitivity: () => Object.keys(SENSITIVITY).find((k) => SENSITIVITY[k] === maxDeg) ?? 'mid',
+    setSensitivity(level) {
+      maxDeg = SENSITIVITY[level] ?? SENSITIVITY.mid;
+      localStorage.setItem(SENS_KEY, level);
+    },
     setMode(mode) {
       state.mode = mode;
-      state.steer = 0;
+      state.aim = mode === 'tilt' ? 0 : null;
     },
     /** Gọi sau mỗi khung hình: thao tác chuyển làn chỉ dùng một lần. */
     consume() {
       state.laneShift = 0;
     },
     reset() {
-      state.steer = 0;
       state.laneShift = 0;
       state.brake = false;
     },
@@ -67,8 +92,10 @@ export async function requestTiltPermission() {
   const DOE = window.DeviceOrientationEvent;
   if (!DOE) return false;
   if (typeof DOE.requestPermission === 'function') {
+    // iPhone trả 'granted' / 'denied'; Chromium bản mới có thể trả 'prompt'.
+    // Chỉ coi là từ chối khi 'denied'; còn lại kiểm tra bằng việc có nhận được dữ liệu hay không.
     try {
-      return (await DOE.requestPermission()) === 'granted';
+      return (await DOE.requestPermission()) !== 'denied';
     } catch {
       return false;
     }

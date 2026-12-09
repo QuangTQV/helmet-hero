@@ -20,6 +20,9 @@ const ACCEL = 170;
 const BRAKE = 750;
 const LATERAL = 240;
 const SIDEWALK_SPEED = 80;
+/** aim ±1 = tâm làn ngoài cùng; vượt quá ~1.25 là lên vỉa hè. */
+const AIM_LIMIT = 1.45;
+const AIM_MAX_SPEED = 650;
 
 const SIZES = {
   moto: { w: 22, h: 42 },
@@ -61,6 +64,7 @@ export function createGame(seed = Date.now()) {
     cruise: BASE_SPEED,
     x: laneX(2),
     targetX: null,
+    aimX: null,
     entities: [],
     nextId: 1,
     mistakes: [],
@@ -138,7 +142,7 @@ function hitsPlayer(g, e, pad = 4) {
 
 /**
  * Một bước mô phỏng.
- * input: { steer: -1..1 (nghiêng máy), laneShift: -1|0|1 (chạm/phím), brake: boolean }
+ * input: { aim: số | null (nghiêng máy, ±1 = làn ngoài cùng), laneShift: -1|0|1 (chạm/phím), brake: boolean }
  */
 export function step(g, input, dtRaw) {
   if (g.over) return g;
@@ -168,23 +172,29 @@ function updatePlayer(g, input, dt) {
     g.targetX = laneX(clamp(from + input.laneShift, 0, ROAD.lanes - 1));
   }
 
-  const grip = g.slip > 0 ? 0.45 : 1;
-  let vx = 0;
-  if (Math.abs(input.steer ?? 0) > 0.05) {
+  if (input.aim != null) {
+    // Nghiêng máy: góc nghiêng quyết định VỊ TRÍ xe (máy thẳng = giữa đường,
+    // nghiêng hết cỡ = làn ngoài cùng). Xe bám theo nhanh nhưng mượt, không lố.
+    const half = laneX(ROAD.lanes - 1) - VIEW.w / 2;
+    g.aimX = VIEW.w / 2 + clamp(input.aim, -AIM_LIMIT, AIM_LIMIT) * half;
     g.targetX = null;
-    vx = input.steer * LATERAL * grip;
-  } else if (g.targetX != null) {
-    const d = g.targetX - g.x;
-    vx = clamp(d * 9, -LATERAL * 1.3, LATERAL * 1.3) * grip;
-    if (Math.abs(d) < 0.5) g.targetX = null;
+    const k = g.slip > 0 ? 3.5 : 14;
+    const dx = (g.aimX - g.x) * (1 - Math.exp(-k * dt));
+    g.x += clamp(dx, -AIM_MAX_SPEED * dt, AIM_MAX_SPEED * dt);
+  } else {
+    g.aimX = null;
+    if (g.targetX != null) {
+      const d = g.targetX - g.x;
+      const grip = g.slip > 0 ? 0.45 : 1;
+      g.x += clamp(d * 9, -LATERAL * 1.3, LATERAL * 1.3) * grip * dt;
+      if (Math.abs(d) < 0.5) g.targetX = null;
+    }
   }
   if (g.slip > 0) {
-    vx += Math.sin(g.t * 17) * 80;
+    g.x += Math.sin(g.t * 14) * (input.aim != null ? 30 : 70) * dt;
     g.slip -= dt;
   }
-  // Đứng yên thì không lách ngang nhanh được.
-  const mobility = Math.min(1, 0.35 + g.speed / 250);
-  g.x = clamp(g.x + vx * dt * mobility, 6 + PLAYER.w / 2, VIEW.w - 6 - PLAYER.w / 2);
+  g.x = clamp(g.x, 6 + PLAYER.w / 2, VIEW.w - 6 - PLAYER.w / 2);
 
   const offRoad = g.x - PLAYER.w / 2 < ROAD.left - 2 || g.x + PLAYER.w / 2 > ROAD.right + 2;
   if (offRoad && !g.onSidewalk) mistake(g, 'sidewalk');

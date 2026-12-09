@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAYER, VIEW, addEntity, createGame, laneX, step } from '../src/game.js';
 import { summarizeMistakes } from '../src/rules.js';
+import { rollDeg } from '../src/input.js';
 
-const idle = { steer: 0, laneShift: 0, brake: false };
+const idle = { aim: null, laneShift: 0, brake: false };
 const braking = { ...idle, brake: true };
 const front = PLAYER.y - PLAYER.h / 2;
 
@@ -67,7 +68,7 @@ test('va chạm xe khác mất một mũ bảo hiểm, hết mũ thì thua', () 
 test('đi lên vỉa hè bị ghi lỗi một lần mỗi lần lên', () => {
   const g = quietGame();
   run(g, 1);
-  run(g, 2, { ...idle, steer: -1 });
+  run(g, 2, { ...idle, aim: -1.45 });
   assert.equal(g.onSidewalk, true);
   assert.equal(g.mistakes.filter((m) => m.key === 'sidewalk').length, 1);
   assert.ok(g.speed <= 80);
@@ -111,7 +112,7 @@ test('chơi ngẫu nhiên 3 phút không lỗi chương trình', () => {
   const g = createGame(7);
   for (let i = 0; i < 60 * 180 && !g.over; i++) {
     const t = i / 60;
-    step(g, { steer: Math.sin(t) * 0.6, laneShift: 0, brake: Math.sin(t * 0.7) > 0.9 }, 1 / 60);
+    step(g, { aim: Math.sin(t) * 1.2, laneShift: 0, brake: Math.sin(t * 0.7) > 0.9 }, 1 / 60);
     for (const e of g.entities) assert.ok(Number.isFinite(e.x) && Number.isFinite(e.y));
   }
   assert.ok(g.distance > 0 && Number.isFinite(g.score));
@@ -120,4 +121,25 @@ test('chơi ngẫu nhiên 3 phút không lỗi chương trình', () => {
 test('tổng kết lỗi: lỗi luật lên trước', () => {
   const s = summarizeMistakes([{ key: 'crash' }, { key: 'crash' }, { key: 'red_light' }]);
   assert.deepEqual(s.map((m) => [m.key, m.count]), [['red_light', 1], ['crash', 2]]);
+});
+
+test('nghiêng máy: góc nghiêng quyết định vị trí xe, không trôi tiếp', () => {
+  const g = quietGame();
+  run(g, 1, { ...idle, aim: 0 });
+  assert.ok(Math.abs(g.x - VIEW.w / 2) < 1, 'máy thẳng thì xe ở giữa');
+  run(g, 0.6, { ...idle, aim: 1 });
+  assert.ok(Math.abs(g.x - laneX(3)) < 2, `nghiêng hết cỡ ra làn phải, x = ${g.x}`);
+  const x = g.x;
+  run(g, 2, { ...idle, aim: 1 });
+  assert.ok(Math.abs(g.x - x) < 1, 'giữ nguyên góc thì xe đứng yên ở làn đó');
+  run(g, 0.6, { ...idle, aim: -1 });
+  assert.ok(Math.abs(g.x - laneX(0)) < 2, `nghiêng trái ra làn trái, x = ${g.x}`);
+  assert.equal(g.mistakes.length, 0, 'tầm nghiêng bình thường không leo vỉa hè');
+});
+
+test('góc nghiêng ổn định ở mọi tư thế cầm máy', () => {
+  assert.ok(Math.abs(rollDeg(0, 20) - 20) < 0.01, 'để phẳng: đúng bằng gamma');
+  assert.ok(Math.abs(rollDeg(60, 20) - 9.83) < 0.05, 'dựng 60°: giảm theo cos(beta)');
+  assert.ok(Math.abs(rollDeg(89, 40)) < 1, 'gần thẳng đứng: gamma nhảy cũng không làm xe giật');
+  assert.ok(rollDeg(30, -15) < 0, 'nghiêng trái ra số âm');
 });

@@ -59,7 +59,7 @@ function start(selected) {
 }
 
 const HINTS = {
-  tilt: ['Nghiêng máy để lách xe', 'Giữ màn hình để phanh'],
+  tilt: ['Nghiêng tới đâu, xe tới đó', 'Giữ màn hình để phanh'],
   touch: ['Chạm trái / phải để chuyển làn', 'Giữ nút PHANH để dừng'],
 };
 
@@ -144,13 +144,14 @@ function pause() {
   if (!running || paused) return;
   paused = true;
   input.reset();
+  $('sensPause').classList.toggle('hidden', mode !== 'tilt');
+  $('recenterBtn').classList.toggle('hidden', mode !== 'tilt');
   show('pause');
 }
 
 function resume() {
   paused = false;
   show(null);
-  if (mode === 'tilt') input.calibrate();
   last = performance.now();
 }
 
@@ -181,6 +182,23 @@ async function share() {
   }
 }
 
+function syncSensitivity() {
+  const level = input.getSensitivity();
+  for (const b of document.querySelectorAll('[data-sens]')) b.setAttribute('aria-pressed', String(b.dataset.sens === level));
+}
+for (const b of document.querySelectorAll('[data-sens]')) {
+  b.addEventListener('click', () => {
+    input.setSensitivity(b.dataset.sens);
+    syncSensitivity();
+  });
+}
+syncSensitivity();
+
+$('recenterBtn').addEventListener('click', () => {
+  input.calibrate();
+  $('recenterBtn').textContent = 'Đã lấy tư thế hiện tại làm giữa';
+  setTimeout(() => ($('recenterBtn').textContent = 'Đặt lại tư thế giữa'), 1500);
+});
 $('playTilt').addEventListener('click', playTilt);
 $('playTouch').addEventListener('click', () => start('touch'));
 $('pauseBtn').addEventListener('click', pause);
@@ -198,4 +216,5 @@ window.addEventListener('keydown', (e) => {
 if (!('DeviceOrientationEvent' in window) || !matchMedia('(pointer: coarse)').matches) {
   $('playTilt').classList.add('hidden');
   $('playTouch').classList.add('primary');
+  $('sensStart').classList.add('hidden');
 }

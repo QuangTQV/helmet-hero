@@ -25,6 +25,10 @@
         <button id="playTilt" class="btn primary">Chơi bằng nghiêng máy</button>
         <button id="playTouch" class="btn">Chơi bằng chạm</button>
       </div>
+      <div class="sens" id="sensStart" role="group" aria-label="Độ nhạy nghiêng máy">
+        <span>Độ nhạy nghiêng</span>
+        <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
+      </div>
       <p class="keys">Máy tính: ← → chuyển làn, ↓ hoặc Space để phanh</p>
       <p id="bestStart" class="best"></p>
       <p class="warn">Không chơi khi đang lái xe.</p>
@@ -32,14 +36,19 @@
 
     <section id="calibrate" class="screen hidden">
       <h2>Cầm máy như cầm tay lái</h2>
-      <p>Giữ máy ở tư thế thoải mái và yên tay. Nghiêng trái, phải để lách; giữ màn hình để phanh.</p>
+      <p>Giữ máy ở tư thế thoải mái và yên tay. Máy thẳng là xe ở giữa đường, nghiêng tới đâu xe tới đó. Giữ màn hình để phanh.</p>
       <div id="countdown" class="countdown">3</div>
     </section>
 
     <section id="pause" class="screen hidden">
       <h2>Tạm dừng</h2>
+      <div class="sens" id="sensPause" role="group" aria-label="Độ nhạy nghiêng máy">
+        <span>Độ nhạy nghiêng</span>
+        <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
+      </div>
       <div class="actions">
         <button id="resumeBtn" class="btn primary">Chơi tiếp</button>
+        <button id="recenterBtn" class="btn">Đặt lại tư thế giữa</button>
         <button id="quitBtn" class="btn">Về màn hình chính</button>
       </div>
     </section>

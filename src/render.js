@@ -220,6 +220,15 @@ function drawMoto(ctx, cx, cy, body, helmet) {
 }
 
 function drawPlayer(ctx, g) {
+  // Dấu chỉ vị trí xe đang hướng tới khi nghiêng máy: giúp cảm được độ nghiêng.
+  if (g.aimX != null) {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(g.aimX, PLAYER.y + 30);
+    ctx.lineTo(g.aimX - 7, PLAYER.y + 40);
+    ctx.lineTo(g.aimX + 7, PLAYER.y + 40);
+    ctx.fill();
+  }
   if (g.invuln > 0 && Math.floor(g.t * 10) % 2 === 0) return;
   drawMoto(ctx, g.x, PLAYER.y, '#0d9488', '#facc15');
   if (g.slip > 0) {

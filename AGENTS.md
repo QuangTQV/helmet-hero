@@ -18,7 +18,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | `src/game.js` | Logic và trạng thái game | Không dùng `window`, `document` hay canvas, để `node --test` chạy được. Ngẫu nhiên phải đi qua `g.rng` (có seed). |
 | `src/rules.js` | Nội dung luật, lời khuyên, điểm | Mọi câu chữ về luật đặt ở đây, không rải trong logic. |
 | `src/render.js` | Vẽ canvas | Chỉ đọc trạng thái, không sửa. |
-| `src/input.js` | Nghiêng máy, chạm, bàn phím | Xuất `{ steer, laneShift, brake }`. |
+| `src/input.js` | Nghiêng máy, chạm, bàn phím | Xuất `{ aim, laneShift, brake }`. Nghiêng máy là điều khiển theo **vị trí** (`aim` ±1 = làn ngoài cùng), không theo tốc độ trượt; góc tính bằng `rollDeg()` để ổn định khi cầm máy dựng đứng. |
 | `src/main.js` | Vòng lặp, màn hình, lưu điểm, chia sẻ | Phản ứng với `g.events` (rung máy…) rồi xoá. |
 
 Quy ước toạ độ:
