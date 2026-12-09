@@ -17,7 +17,8 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 |---|---|---|
 | `src/game.js` | Logic và trạng thái game | Không dùng `window`, `document` hay canvas, để `node --test` chạy được. Ngẫu nhiên phải đi qua `g.rng` (có seed). |
 | `src/rules.js` | Nội dung luật, lời khuyên, điểm | Mọi câu chữ về luật đặt ở đây, không rải trong logic. |
-| `src/render.js` | Vẽ canvas | Chỉ đọc trạng thái, không sửa. |
+| `src/render.js` | Vẽ khung cảnh, hiệu ứng hạt, ánh sáng, bảng điểm | Chỉ đọc trạng thái game, không sửa. Cảnh phố sinh từ `hash(chỉ số ô phố)` nên luôn ổn định theo quãng đường. |
+| `src/sprites.js` | Hình xe, người, ổ gà | Vẽ một lần vào canvas phụ (độ phân giải gấp 3) rồi dùng lại qua `sprite(key, …)`. Hình mới nào cũng phải đi qua cache này để giữ game mượt. |
 | `src/input.js` | Nghiêng máy, chạm, bàn phím | Xuất `{ aim, laneShift, brake }`. Nghiêng máy là điều khiển theo **vị trí** (`aim` ±1 = làn ngoài cùng), không theo tốc độ trượt; góc tính bằng `rollDeg()` để ổn định khi cầm máy dựng đứng. |
 | `src/main.js` | Vòng lặp, màn hình, lưu điểm, chia sẻ | Phản ứng với `g.events` (rung máy…) rồi xoá. |
 
@@ -30,7 +31,7 @@ Thêm một tình huống mới:
 1. Thêm kích thước vào `SIZES` trong `game.js`.
 2. Thêm cách sinh trong `spawn()`, cách cập nhật trong `updateEntities()`, va chạm trong `checkCollisions()`.
 3. Thêm lỗi hoặc thưởng vào `MISTAKES` / `BONUSES` trong `rules.js`.
-4. Thêm cách vẽ trong `drawEntity()` của `render.js`.
+4. Thêm hình trong `sprites.js` và gọi nó trong `render()` của `render.js`.
 5. Viết test trong `test/game.test.js` theo mẫu `quietGame()`: tắt sinh ngẫu nhiên, tự đặt thực thể, chạy vài giây rồi kiểm tra.
 
 ## Lệnh

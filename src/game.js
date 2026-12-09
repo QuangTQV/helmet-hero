@@ -4,7 +4,8 @@
 import { BONUSES, INFO, MISTAKES } from './rules.js';
 
 export const VIEW = { w: 360, h: 640 };
-export const ROAD = { left: 30, right: 330, lanes: 4 };
+/** Vỉa hè hai bên rộng 48 px để có chỗ vẽ hàng quán, cây, cột điện. */
+export const ROAD = { left: 48, right: 312, lanes: 4 };
 export const LANE_W = (ROAD.right - ROAD.left) / ROAD.lanes;
 export const laneX = (i) => ROAD.left + LANE_W * (i + 0.5);
 export const laneOf = (x) => clamp(Math.floor((x - ROAD.left) / LANE_W), 0, ROAD.lanes - 1);
@@ -65,6 +66,8 @@ export function createGame(seed = Date.now()) {
     x: laneX(2),
     targetX: null,
     aimX: null,
+    vx: 0,
+    braking: false,
     entities: [],
     nextId: 1,
     mistakes: [],
@@ -162,6 +165,8 @@ export function step(g, input, dtRaw) {
 }
 
 function updatePlayer(g, input, dt) {
+  const prevX = g.x;
+  g.braking = !!input.brake;
   const limit = g.onSidewalk ? SIDEWALK_SPEED : g.cruise;
   if (input.brake) g.speed = Math.max(0, g.speed - BRAKE * dt);
   else if (g.speed > limit) g.speed = Math.max(limit, g.speed - BRAKE * dt);
@@ -203,6 +208,7 @@ function updatePlayer(g, input, dt) {
   const dy = g.speed * dt;
   g.distance += dy;
   g.score += dy / 10;
+  g.vx = (g.x - prevX) / dt; // để vẽ xe nghiêng khi lách
 }
 
 function isStopper(e) {
@@ -279,9 +285,11 @@ function checkCollisions(g) {
       g.speed *= 0.4;
       g.shake = 0.3;
       mistake(g, 'pothole');
+      g.events.push({ type: 'bump' });
     } else if (e.type === 'puddle') {
       e.done = true;
       g.slip = 1.3;
+      g.events.push({ type: 'splash' });
       toast(g, INFO.puddle, 'info');
     } else if (e.type === 'pedestrian' && g.invuln === 0) {
       e.done = true;
@@ -335,9 +343,20 @@ function spawn(g, dt) {
     if (lanes.length > 2) {
       const lane = pick(g, lanes);
       const r = g.rng();
-      if (r < 0.55) addEntity(g, 'moto', { x: laneX(lane) + rand(g, -14, 14), y: -40, speed: rand(g, 110, 185), color: pick(g, MOTO_COLORS) });
-      else if (r < 0.9) addEntity(g, 'car', { x: laneX(lane), y: -60, speed: rand(g, 90, 165), color: pick(g, CAR_COLORS) });
-      else addEntity(g, 'bus', { x: laneX(lane), y: -90, speed: rand(g, 80, 110) });
+      if (r < 0.55) {
+        addEntity(g, 'moto', {
+          x: laneX(lane) + rand(g, -10, 10), y: -40, speed: rand(g, 110, 185),
+          color: pick(g, MOTO_COLORS), helmet: pick(g, HELMET_COLORS), shirt: pick(g, SHIRT_COLORS),
+          load: pick(g, MOTO_LOADS),
+        });
+      } else if (r < 0.9) {
+        const variant = pick(g, CAR_VARIANTS);
+        addEntity(g, 'car', {
+          x: laneX(lane), y: -60, speed: rand(g, 90, 165), variant,
+          color: variant === 'taxi' ? '#f8fafc' : pick(g, CAR_COLORS),
+          ...(variant === 'truck' ? { h: 92, w: 46 } : {}),
+        });
+      } else addEntity(g, 'bus', { x: laneX(lane), y: -90, speed: rand(g, 80, 110) });
     }
   }
 
@@ -389,11 +408,15 @@ function spawnCrossing(g) {
       vx: (fromLeft ? 1 : -1) * rand(g, 45, 65),
       startAt: g.t + i * rand(g, 0.4, 1),
       color: pick(g, SHIRT_COLORS),
+      hat: g.rng() < 0.3,
     });
   }
   toast(g, INFO.crossing, 'info');
 }
 
-const MOTO_COLORS = ['#e11d48', '#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#0f172a', '#ea580c'];
-const CAR_COLORS = ['#f8fafc', '#94a3b8', '#1e293b', '#dc2626', '#1d4ed8', '#facc15', '#0d9488'];
-const SHIRT_COLORS = ['#f97316', '#22c55e', '#3b82f6', '#ec4899', '#a855f7', '#eab308'];
+const MOTO_COLORS = ['#b91c1c', '#1d4ed8', '#15803d', '#d97706', '#6d28d9', '#1f2937', '#c2410c', '#e5e7eb', '#9f1239'];
+const HELMET_COLORS = ['#f8fafc', '#ef4444', '#3b82f6', '#f59e0b', '#111827', '#ec4899', '#22c55e', '#a3a3a3'];
+const MOTO_LOADS = ['none', 'none', 'none', 'none', 'passenger', 'passenger', 'boxes', 'water'];
+const CAR_VARIANTS = ['sedan', 'sedan', 'sedan', 'suv', 'suv', 'taxi', 'truck'];
+const CAR_COLORS = ['#f1f5f9', '#9ca3af', '#1f2937', '#b91c1c', '#1e40af', '#0f766e', '#57534e', '#d4d4d8', '#7f1d1d'];
+const SHIRT_COLORS = ['#f97316', '#16a34a', '#2563eb', '#db2777', '#7c3aed', '#ca8a04', '#f1f5f9', '#475569', '#0e7490'];

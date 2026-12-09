@@ -10,6 +10,8 @@ Game vui trước, dạy sau: luật giao thông nằm ngay trong lối chơi. �
 
 Game chạy thẳng trên trình duyệt, không cần cài đặt, không cần build, không có thư viện ngoài.
 
+Mọi hình ảnh đều vẽ bằng code: phố Việt Nam với hàng quán có mái hiên, vỉa hè lát gạch, cây xanh, cột điện với bó dây chằng chịt, xe máy đỗ trên vỉa hè, gánh hàng rong. Trên đường có xe con, SUV, taxi, xe tải, xe buýt, xe cứu thương, và xe máy chở người, thùng hàng hoặc bình nước. Trời chuyển dần từ chiều sang hoàng hôn rồi tối, khi đó đèn pha, đèn hậu và đèn đường sáng lên. Thêm `?t=120` vào cuối đường dẫn để xem ngay cảnh buổi tối khi thử nghiệm.
+
 ```bash
 npm run dev          # http://localhost:5180
 npm test             # chạy test logic game
@@ -55,7 +57,8 @@ index.html            Khung trang và các màn hình (bắt đầu, hiệu ch�
 style.css             Giao diện các màn hình
 src/game.js           Toàn bộ logic: di chuyển, sinh xe, đèn, va chạm, chấm điểm (không đụng DOM)
 src/rules.js          Nội dung luật, lời khuyên, điểm thưởng/phạt
-src/render.js         Vẽ lên canvas bằng hình khối (không dùng ảnh)
+src/render.js         Vẽ khung cảnh, hiệu ứng, ánh sáng chiều tối và bảng điểm
+src/sprites.js        Hình xe cộ, người, ổ gà… vẽ bằng code, lưu sẵn để vẽ nhanh
 src/input.js          Nghiêng máy, chạm, bàn phím
 src/main.js           Ghép mọi thứ, vòng lặp game, lưu điểm cao, chia sẻ
 test/game.test.js     Test logic bằng node --test

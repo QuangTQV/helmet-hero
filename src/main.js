@@ -1,7 +1,7 @@
 // Ghép logic, hiển thị, điều khiển và các màn hình lại với nhau.
 
 import { VIEW, createGame, step } from './game.js';
-import { render } from './render.js';
+import { fx, render } from './render.js';
 import { bindTouch, createInput, requestTiltPermission } from './input.js';
 import { summarizeMistakes } from './rules.js';
 
@@ -28,7 +28,7 @@ function resize() {
   canvas.width = Math.round(VIEW.w * scale * dpr);
   canvas.height = Math.round(VIEW.h * scale * dpr);
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  if (game) render(ctx, game);
+  if (game) render(ctx, game, { dt: 0 });
 }
 window.addEventListener('resize', resize);
 resize();
@@ -49,6 +49,8 @@ function start(selected) {
   input.setMode(mode);
   input.reset();
   game = createGame();
+  // ?t=120 để xem nhanh cảnh chiều tối khi thử nghiệm
+  game.t = Number(new URLSearchParams(location.search).get('t')) || 0;
   running = true;
   paused = false;
   show(null);
@@ -72,7 +74,7 @@ function loop(now) {
     input.consume();
     handleEvents();
   }
-  render(ctx, game, { hint: HINTS[mode] });
+  render(ctx, game, { hint: HINTS[mode], dt: paused ? 0 : dt });
   if (game.over) {
     running = false;
     setTimeout(gameOver, 900);
@@ -83,6 +85,7 @@ function loop(now) {
 
 function handleEvents() {
   for (const e of game.events) {
+    fx(e, game);
     if (e.type === 'crash') navigator.vibrate?.(180);
     else if (e.type === 'mistake') navigator.vibrate?.(60);
     else if (e.type === 'siren') navigator.vibrate?.([80, 60, 80]);
