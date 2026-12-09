@@ -33,7 +33,7 @@ export function createInput() {
     recent.push(roll);
     if (recent.length > 12) recent.shift();
     if (state.mode !== 'tilt') return;
-    filtered += (roll - baseline - filtered) * 0.55; // lọc rung tay, vẫn nhạy
+    filtered += (roll - baseline - filtered) * 0.7; // lọc rung tay nhưng ít trễ
     const mag = Math.max(0, Math.abs(filtered) - DEADZONE_DEG);
     state.aim = (Math.sign(filtered) * mag) / (maxDeg - DEADZONE_DEG);
   });

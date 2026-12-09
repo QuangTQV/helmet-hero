@@ -36,7 +36,7 @@ Yêu cầu: Node.js 22 trở lên (chỉ để chạy máy chủ thử và test)
 | Phanh | Giữ ngón tay trên màn hình | Giữ nút PHANH | ↓, S hoặc Space |
 | Tạm dừng | Nút ❚❚ | Nút ❚❚ | Esc hoặc P |
 
-Khi chọn chơi bằng nghiêng máy, game đếm ngược 3 giây để lấy tư thế cầm máy hiện tại làm vị trí giữa. Máy thẳng thì xe ở giữa đường, nghiêng tới đâu xe tới đó; tam giác vàng dưới xe chỉ vị trí đang hướng tới. Có 3 mức độ nhạy (Thấp, Vừa, Cao) ở màn hình chính và màn tạm dừng, cùng nút "Đặt lại tư thế giữa" khi đổi tư thế cầm máy. iPhone sẽ hỏi quyền dùng cảm biến chuyển động. Nếu máy không có cảm biến hoặc bạn không cho phép, game tự chuyển sang chơi bằng chạm.
+Khi chọn chơi bằng nghiêng máy, game đếm ngược 3 giây để lấy tư thế cầm máy hiện tại làm vị trí giữa. Máy thẳng thì xe ở giữa đường, nghiêng tới đâu xe tới đó; tam giác vàng trên mặt đường chỉ vị trí đang hướng tới. Nghiêng gần đúng một làn thì xe được hút nhẹ vào giữa làn đó. Camera không nghiêng theo máy (tránh chóng mặt) và chỉ bám theo xe một nửa, nên luôn thấy xe di chuyển và thấy các làn bên cạnh. Có 3 mức độ nhạy (Thấp, Vừa, Cao) ở màn hình chính và màn tạm dừng, cùng nút "Đặt lại tư thế giữa" khi đổi tư thế cầm máy. iPhone sẽ hỏi quyền dùng cảm biến chuyển động. Nếu máy không có cảm biến hoặc bạn không cho phép, game tự chuyển sang chơi bằng chạm.
 
 **Mũ bảo hiểm** ở góc trên trái là số mạng: va chạm xe khác hoặc người đi bộ mất một mũ, hết 3 mũ thì hết lượt.
 

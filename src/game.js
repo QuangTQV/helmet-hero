@@ -183,9 +183,16 @@ function updatePlayer(g, input, dt) {
     // Nghiêng máy: góc nghiêng quyết định VỊ TRÍ xe (máy thẳng = giữa đường,
     // nghiêng hết cỡ = làn ngoài cùng). Xe bám theo nhanh nhưng mượt, không lố.
     const half = laneX(ROAD.lanes - 1) - VIEW.w / 2;
-    g.aimX = VIEW.w / 2 + clamp(input.aim, -AIM_LIMIT, AIM_LIMIT) * half;
+    let aimX = VIEW.w / 2 + clamp(input.aim, -AIM_LIMIT, AIM_LIMIT) * half;
+    // Hút nhẹ về giữa làn: nghiêng gần đúng là xe nằm gọn trong làn, không cần chính xác từng độ.
+    if (aimX > ROAD.left && aimX < ROAD.right) {
+      const c = laneX(laneOf(aimX));
+      const d = aimX - c;
+      aimX = c + d * (0.5 + 0.5 * Math.min(1, Math.abs(d) / (LANE_W / 2)));
+    }
+    g.aimX = aimX;
     g.targetX = null;
-    const k = g.slip > 0 ? 3.5 : 14;
+    const k = g.slip > 0 ? 3.5 : 17;
     const dx = (g.aimX - g.x) * (1 - Math.exp(-k * dt));
     g.x += clamp(dx, -AIM_MAX_SPEED * dt, AIM_MAX_SPEED * dt);
   } else {

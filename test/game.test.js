@@ -143,3 +143,11 @@ test('góc nghiêng ổn định ở mọi tư thế cầm máy', () => {
   assert.ok(Math.abs(rollDeg(89, 40)) < 1, 'gần thẳng đứng: gamma nhảy cũng không làm xe giật');
   assert.ok(rollDeg(30, -15) < 0, 'nghiêng trái ra số âm');
 });
+
+test('nghiêng gần đúng làn thì xe được hút nhẹ về giữa làn', () => {
+  const g = quietGame();
+  run(g, 1, { ...idle, aim: 0.9 }); // không hút: lệch tâm làn phải ~9,9 px
+  assert.ok(Math.abs(g.x - laneX(3)) < 7, `x = ${g.x}`);
+  run(g, 1, { ...idle, aim: 0 });
+  assert.ok(Math.abs(g.x - VIEW.w / 2) < 1, 'giữa đường vẫn đúng giữa đường');
+});

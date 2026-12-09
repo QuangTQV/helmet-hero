@@ -221,6 +221,14 @@ export function createWorld(canvas) {
     }
   }
 
+  // Dấu chỉ vị trí xe đang hướng tới khi nghiêng máy (mũi tên vàng mờ trên mặt đường).
+  const aimMark = new THREE.Mesh(
+    new THREE.CircleGeometry(0.6, 3),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, depthWrite: false }),
+  );
+  aimMark.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  scene.add(aimMark);
+
   const player = Mo.motoModel('#0d9488', '#facc15', '#1e3a8a', 'none');
   scene.add(player);
   player.traverse((o) => (o.castShadow = o.isMesh));
@@ -460,6 +468,8 @@ export function createWorld(canvas) {
     // Xe người chơi: nghiêng theo hướng lách, nhấp nháy khi vừa va chạm.
     lean += (clamp(g.vx / 420, -0.42, 0.42) - lean) * (1 - Math.exp(-dt * 10));
     player.position.set(px, 0, 0);
+    aimMark.visible = g.aimX != null;
+    if (aimMark.visible) aimMark.position.set(toX(g.aimX), 0.04, -4.2);
     player.rotation.z = -lean;
     player.visible = !(g.invuln > 0 && Math.floor(g.t * 10) % 2 === 0);
     player.userData.tail.emissiveIntensity = g.braking ? 3.5 : 0.4 + dark * 1.2;
@@ -484,12 +494,12 @@ export function createWorld(canvas) {
     }
     updateParts(dt, speedM);
 
-    // Camera bám sau xe, hơi nghiêng theo xe cho cảm giác thật.
-    camX += (px * 0.82 - camX) * (1 - Math.exp(-dt * 5));
+    // Camera cao, lùi xa và chỉ bám theo xe một nửa: thấy rõ xe di chuyển trên màn hình
+    // và thấy cả làn bên cạnh. Không nghiêng camera (tay đã nghiêng máy rồi, nghiêng thêm gây chóng mặt).
+    camX += (px * 0.5 - camX) * (1 - Math.exp(-dt * 8));
     const shake = g.shake > 0 ? g.shake * 0.25 : 0;
-    camera.position.set(camX + (Math.random() - 0.5) * shake, 3.9 + (Math.random() - 0.5) * shake, 6.4);
-    camera.lookAt(lerp(camX, px, 0.4), 0.3, -12);
-    camera.rotateZ(-lean * 0.18);
+    camera.position.set(camX + (Math.random() - 0.5) * shake, 5.3 + (Math.random() - 0.5) * shake, 8.8);
+    camera.lookAt(lerp(camX, px, 0.3), 0, -11);
 
     renderer.render(scene, camera);
   }
