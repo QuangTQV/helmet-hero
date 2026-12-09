@@ -112,7 +112,7 @@ export function bindTouch(surface, brakeButton, input) {
   };
 
   surface.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, .quiz')) return;
     e.preventDefault();
     if (s.mode === 'tilt') {
       brakePointers.add(e.pointerId);

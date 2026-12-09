@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAYER, VIEW, addEntity, createGame, laneX, step } from '../src/game.js';
+import { PLAYER, VIEW, addEntity, answerQuiz, createGame, laneX, step } from '../src/game.js';
 import { summarizeMistakes } from '../src/rules.js';
 import { rollDeg } from '../src/input.js';
 
@@ -47,7 +47,8 @@ test('dừng chờ đèn đỏ rồi đi khi xanh được cộng điểm', () =
   const g = quietGame();
   run(g, 2);
   addEntity(g, 'light', { x: VIEW.w / 2, y: front - 160, redUntil: g.t + 3, red: true });
-  run(g, 3, braking);
+  run(g, 10, braking); // không trả lời câu đố: đèn vẫn xanh sau khoảng 9 giây
+  assert.equal(g.quiz, null);
   run(g, 2);
   assert.equal(g.mistakes.length, 0);
   assert.deepEqual(g.bonuses.map((b) => b.key), ['red_light']);
@@ -150,4 +151,82 @@ test('nghiêng gần đúng làn thì xe được hút nhẹ về giữa làn', 
   assert.ok(Math.abs(g.x - laneX(3)) < 7, `x = ${g.x}`);
   run(g, 1, { ...idle, aim: 0 });
   assert.ok(Math.abs(g.x - VIEW.w / 2) < 1, 'giữa đường vẫn đúng giữa đường');
+});
+
+test('chờ đèn đỏ thì mở câu đố; trả lời đúng được thưởng, xu và đèn xanh sớm', () => {
+  const g = quietGame();
+  run(g, 2);
+  const light = addEntity(g, 'light', { x: VIEW.w / 2, y: front - 160, redUntil: g.t + 3, red: true });
+  run(g, 2, braking);
+  assert.deepEqual(g.quiz, { light: light.id });
+  run(g, 0.5); // không phanh vẫn đứng yên khi đang làm câu đố
+  assert.equal(g.speed, 0);
+  answerQuiz(g, true);
+  assert.equal(g.quiz, null);
+  assert.equal(g.quizCorrect, 1);
+  assert.ok(g.coins >= 2);
+  run(g, 3);
+  assert.deepEqual(g.bonuses.map((b) => b.key), ['quiz', 'red_light']);
+  assert.equal(g.mistakes.length, 0);
+});
+
+test('trả lời sai không bị trừ điểm', () => {
+  const g = quietGame();
+  run(g, 2);
+  addEntity(g, 'light', { x: VIEW.w / 2, y: front - 160, redUntil: g.t + 3, red: true });
+  run(g, 2, braking);
+  const score = g.score;
+  answerQuiz(g, false);
+  assert.equal(g.quiz, null);
+  assert.equal(g.score, score);
+  assert.equal(g.combo, 1);
+  run(g, 1); // vẫn tự đứng chờ, không bị lỗi vượt đèn đỏ
+  assert.equal(g.speed, 0);
+  run(g, 5);
+  assert.equal(g.mistakes.length, 0);
+});
+
+test('chuỗi tăng khi đi đúng luật, nhân điểm, mất khi mắc lỗi', () => {
+  const g = quietGame();
+  run(g, 2);
+  g.quiz = { light: -1 };
+  answerQuiz(g, true); // ×1: +60
+  g.quiz = { light: -1 };
+  const before = g.score;
+  answerQuiz(g, true); // ×2: +120
+  assert.equal(Math.round(g.score - before), 120);
+  assert.equal(g.combo, 3);
+  assert.equal(g.maxCombo, 3);
+  addEntity(g, 'pothole', { x: g.x, y: PLAYER.y - 30 });
+  run(g, 0.5);
+  assert.equal(g.combo, 1);
+  assert.equal(g.maxCombo, 3);
+});
+
+test('mỗi ván có 3 nhiệm vụ khác loại; hoàn thành thì được xu', () => {
+  const g = createGame(3);
+  assert.equal(g.missions.length, 3);
+  assert.equal(new Set(g.missions.map((m) => m.metric)).size, 3);
+  g.missions = [{ metric: 'distance', target: 20, text: 'Đi được 20 m', reward: 10, progress: 0, done: false }];
+  g.entities = [];
+  g.nextTraffic = g.nextHazard = g.nextEvent = 1e9;
+  run(g, 5);
+  assert.ok(g.missions[0].done);
+  assert.equal(g.coins, 10);
+  assert.ok(g.events.some((e) => e.type === 'mission'));
+});
+
+test('bộ câu hỏi hợp lệ; xáo đáp án vẫn giữ đúng đáp án đúng', async () => {
+  const { QUESTIONS, drawQuestion } = await import('../src/questions.js');
+  assert.ok(QUESTIONS.length >= 20);
+  for (const item of QUESTIONS) {
+    assert.equal(item.a.length, 3, item.q);
+    assert.ok(item.why && item.q);
+    assert.ok(!/đồng|\d+\.\d{3}/.test(item.why + item.a.join(' ')), `không nêu mức phạt: ${item.q}`);
+  }
+  for (let i = 0; i < 50; i++) {
+    const d = drawQuestion([0, 1]);
+    assert.ok(d.index > 1);
+    assert.equal(d.options[d.correct], QUESTIONS[d.index].a[0]);
+  }
 });

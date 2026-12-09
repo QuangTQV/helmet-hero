@@ -198,3 +198,80 @@ h3 { margin: 8px 0 0; font-size: 16px; color: #fde68a; }
   cursor: pointer;
 }
 .sens button[aria-pressed="true"] { background: #facc15; border-color: #facc15; color: #0f172a; }
+
+.coins { color: #fde68a; font-weight: 700; }
+.sound-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.missions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 320px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.missions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+.missions li.done { color: #bbf7d0; background: rgba(22, 163, 74, 0.22); }
+
+/* Câu đố khi chờ đèn đỏ: nằm phía dưới để vẫn nhìn thấy đèn phía trước. */
+.quiz {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 14px;
+  padding: 12px 12px 10px;
+  border-radius: 16px;
+  background: rgba(10, 15, 30, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  animation: quiz-in 0.25s ease-out;
+}
+@keyframes quiz-in { from { transform: translateY(30px); opacity: 0; } }
+.quiz-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fca5a5;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.quiz-q { margin: 6px 0 10px; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.quiz-opts { display: flex; flex-direction: column; gap: 6px; }
+.quiz-opts button {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.quiz-opts button:disabled { cursor: default; opacity: 0.6; }
+.quiz-opts button.right { background: #16a34a; border-color: #16a34a; opacity: 1; }
+.quiz-opts button.wrong { background: #dc2626; border-color: #dc2626; opacity: 1; }
+.quiz-why { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: #cbd5e1; }

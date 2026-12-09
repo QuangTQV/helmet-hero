@@ -16,11 +16,13 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | File | Vai trò | Quy tắc |
 |---|---|---|
 | `src/game.js` | Logic và trạng thái game | Không dùng `window`, `document` hay canvas, để `node --test` chạy được. Ngẫu nhiên phải đi qua `g.rng` (có seed). |
-| `src/rules.js` | Nội dung luật, lời khuyên, điểm | Mọi câu chữ về luật đặt ở đây, không rải trong logic. |
+| `src/rules.js` | Nội dung luật, lời khuyên, điểm, chuỗi (`COMBO_MAX`), nhiệm vụ (`MISSIONS`) | Mọi câu chữ về luật đặt ở đây, không rải trong logic. Nhiệm vụ mới cần thêm cách tính `metric` trong `updateMissions()` của `game.js`. |
+| `src/questions.js` | Câu hỏi luật khi chờ đèn đỏ | Đáp án đúng luôn đặt đầu mảng `a` (khi hiện sẽ xáo). Mỗi câu có `why` giải thích ngắn. Không nêu mức phạt. Câu nào không chắc về luật thì bỏ, đừng đoán. |
+| `src/audio.js` | Âm thanh WebAudio | Chỉ khởi tạo sau thao tác của người dùng (`unlock()`). Hiệu ứng ánh xạ theo `e.type` của `g.events`. |
 | `src/world.js` | Dựng cảnh 3D mỗi khung hình từ trạng thái game | Chỉ đọc trạng thái, không sửa. Đổi toạ độ bằng `toX`/`toZ` (px → m). Đồ vật phố sinh từ `hash(chỉ số ô)` nên ổn định theo quãng đường, dùng bể đối tượng (`pool`) chứ không tạo mới mỗi khung hình. |
 | `src/models.js` | Mô hình và hoạ tiết dựng bằng code | Hình học và vật liệu dùng chung qua cache (`box`, `cyl`, `mat`…). |
 | `src/hud.js` | Bảng điểm 2D phủ trên cảnh 3D | Rộng 360 px logic, cao tuỳ màn hình. |
-| `src/main.js` | Vòng lặp, màn hình, lưu điểm, chia sẻ | Phản ứng với `g.events` (rung máy…) rồi xoá. |
+| `src/main.js` | Vòng lặp, màn hình, câu đố, lưu điểm và xu, chia sẻ | Phản ứng với `g.events` (rung máy, âm thanh, mở câu đố…) rồi xoá. `?debug` gắn `window.__hh.game` để script kiểm thử đọc trạng thái. |
 
 Quy ước toạ độ (logic):
 - Khung logic rộng 360 px; vật thể mới xuất hiện ở `SPAWN_Y` (khoảng 44 m phía trước). Xe người chơi đứng ở `PLAYER.y`, cảnh vật trôi xuống.
@@ -48,4 +50,6 @@ Sau khi sửa phần hiển thị hoặc điều khiển, mở game thật (gi�
 - Cảm biến nghiêng chỉ chạy trên HTTPS. iPhone cần gọi `DeviceOrientationEvent.requestPermission()` ngay trong sự kiện bấm nút.
 - Giữ game mượt trên điện thoại tầm trung: không tạo mô hình hay vật liệu mới mỗi khung hình. `main.js` đo tốc độ khung hình và gọi `world.lowerQuality()` khi máy chậm.
 - Nâng Three.js: tải gói `three` từ npm, nén `build/three.core.js` và `build/three.module.js` bằng terser (`--module --compress --mangle`) rồi chép đè vào `vendor/three/`.
+- Luồng câu đố: `passLine()` thấy xe đứng chờ đèn đỏ thì đặt `g.quiz` và `g.holdFor` (xe tự phanh tới khi đèn đó xanh) rồi phát sự kiện `quiz`; `main.js` hiện thẻ câu hỏi và gọi `answerQuiz(g, đúng/sai)`.
+- localStorage: `helmet-hero:best` (điểm cao), `helmet-hero:coins` (xu), `helmet-hero:muted` (tắt tiếng).
 - CI ở `.github/workflows/ci.yml` chạy test và đăng lên GitHub Pages khi push lên `main`.

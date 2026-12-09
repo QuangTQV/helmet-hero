@@ -45,6 +45,7 @@ export const BONUSES = {
   red_light: { text: 'Dừng đèn đỏ đúng luật', points: 50 },
   crossing: { text: 'Giảm tốc nhường người đi bộ', points: 40 },
   ambulance: { text: 'Nhường đường xe cứu thương', points: 50 },
+  quiz: { text: 'Trả lời đúng', points: 60 },
 };
 
 export const INFO = {
@@ -63,3 +64,20 @@ export function summarizeMistakes(list) {
     .map(([key, count]) => ({ key, count, ...MISTAKES[key] }))
     .sort((a, b) => Number(b.law) - Number(a.law) || b.count - a.count);
 }
+
+/** Chuỗi đi đúng luật: mỗi lần xử lý đúng tăng hệ số điểm, mắc lỗi thì về ×1. */
+export const COMBO_MAX = 5;
+
+/**
+ * Nhiệm vụ mỗi ván: chọn ngẫu nhiên 3 loại khác nhau.
+ * metric là tên chỉ số game.js theo dõi; targets là các mức có thể bốc; reward là số xu thưởng.
+ */
+export const MISSIONS = [
+  { metric: 'red_light', targets: [2, 3], text: (n) => `Dừng đúng ${n} đèn đỏ`, reward: 15 },
+  { metric: 'crossing', targets: [1, 2], text: (n) => `Nhường người đi bộ ${n} lần`, reward: 15 },
+  { metric: 'ambulance', targets: [1], text: () => 'Nhường đường xe cứu thương', reward: 15 },
+  { metric: 'clean', targets: [300, 500], text: (n) => `Đi ${n} m liên tục không mắc lỗi`, reward: 20 },
+  { metric: 'distance', targets: [600, 1000], text: (n) => `Đi được ${n} m`, reward: 10 },
+  { metric: 'quiz', targets: [1, 2], text: (n) => `Trả lời đúng ${n} câu hỏi luật`, reward: 15 },
+  { metric: 'combo', targets: [3, 4], text: (n) => `Đạt chuỗi ×${n}`, reward: 20 },
+];

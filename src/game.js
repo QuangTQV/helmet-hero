@@ -1,7 +1,7 @@
 // Toàn bộ logic game, không đụng tới DOM hay canvas, để test được bằng `node --test`.
 // Toạ độ là "pixel logic" trên khung 360×640; xe người chơi đi lên, cảnh vật trôi xuống.
 
-import { BONUSES, INFO, MISTAKES } from './rules.js';
+import { BONUSES, COMBO_MAX, INFO, MISSIONS, MISTAKES } from './rules.js';
 
 export const VIEW = { w: 360, h: 640 };
 /** Vỉa hè hai bên rộng 48 px để có chỗ vẽ hàng quán, cây, cột điện. */
@@ -56,9 +56,22 @@ function makeRng(seed) {
   };
 }
 
+/** Bốc 3 nhiệm vụ khác loại cho ván mới. */
+function pickMissions(rng) {
+  const pool = [...MISSIONS];
+  const out = [];
+  while (out.length < 3 && pool.length) {
+    const m = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+    const target = m.targets[Math.floor(rng() * m.targets.length)];
+    out.push({ metric: m.metric, target, text: m.text(target), reward: m.reward, progress: 0, done: false });
+  }
+  return out;
+}
+
 export function createGame(seed = Date.now()) {
+  const rng = makeRng(seed);
   return {
-    rng: makeRng(seed),
+    rng,
     t: 0,
     score: 0,
     distance: 0,
@@ -74,6 +87,18 @@ export function createGame(seed = Date.now()) {
     nextId: 1,
     mistakes: [],
     bonuses: [],
+    /** Hệ số chuỗi đi đúng luật (×1 … ×COMBO_MAX). */
+    combo: 1,
+    maxCombo: 1,
+    /** Quãng đường lúc mắc lỗi gần nhất, để tính "đi liên tục không lỗi". */
+    cleanFrom: 0,
+    coins: 0,
+    quizCorrect: 0,
+    /** Câu đố đang mở: { light: id } hoặc null. */
+    quiz: null,
+    /** id đèn đỏ mà xe đang tự đứng chờ (từ lúc mở câu đố tới khi đèn xanh). */
+    holdFor: null,
+    missions: pickMissions(rng),
     toasts: [],
     /** Sự kiện một lần cho lớp hiển thị (rung, âm thanh); main.js đọc rồi xoá. */
     events: [],
@@ -110,14 +135,62 @@ function mistake(g, key) {
   g.score = Math.max(0, g.score - m.penalty);
   toast(g, `${m.title} −${m.penalty}`, 'bad');
   g.events.push({ type: 'mistake', key });
+  if (g.combo > 1) toast(g, 'Mất chuỗi', 'bad');
+  g.combo = 1;
+  g.cleanFrom = g.distance;
 }
 
 function bonus(g, key) {
   const b = BONUSES[key];
   g.bonuses.push({ key, t: g.t });
-  g.score += b.points;
-  toast(g, `${b.text} +${b.points}`, 'good');
+  const pts = b.points * g.combo;
+  g.score += pts;
+  toast(g, `${b.text} +${pts}${g.combo > 1 ? ` (×${g.combo})` : ''}`, 'good');
   g.events.push({ type: 'bonus', key });
+  if (g.combo < COMBO_MAX) {
+    g.combo += 1;
+    g.maxCombo = Math.max(g.maxCombo, g.combo);
+    g.events.push({ type: 'combo', combo: g.combo });
+  }
+}
+
+/** Trả lời câu đố luật khi đang chờ đèn đỏ. Đúng thì cộng điểm và đèn xanh sớm hơn một chút. */
+export function answerQuiz(g, correct) {
+  if (!g.quiz) return;
+  const light = g.entities.find((e) => e.id === g.quiz.light);
+  g.quiz = null;
+  if (correct) {
+    g.quizCorrect += 1;
+    g.coins += 2;
+    bonus(g, 'quiz');
+    if (light) light.redUntil = Math.min(light.redUntil, g.t + 1.2);
+  } else {
+    // Không trừ điểm: để người chơi có thời gian đọc giải thích rồi mới xanh đèn.
+    toast(g, 'Chưa đúng, xem giải thích nhé', 'info');
+    g.events.push({ type: 'quiz_wrong' });
+    if (light) light.redUntil = Math.min(light.redUntil, g.t + 3.5);
+  }
+}
+
+const BONUS_METRICS = ['red_light', 'crossing', 'ambulance', 'quiz'];
+
+function updateMissions(g) {
+  for (const m of g.missions) {
+    if (m.done) continue;
+    let v;
+    if (BONUS_METRICS.includes(m.metric)) v = g.bonuses.filter((b) => b.key === m.metric).length;
+    else if (m.metric === 'clean') v = Math.max(m.progress, Math.floor((g.distance - g.cleanFrom) / PX_PER_M));
+    else if (m.metric === 'distance') v = Math.floor(g.distance / PX_PER_M);
+    else if (m.metric === 'combo') v = g.maxCombo;
+    else continue;
+    m.progress = Math.min(v, m.target);
+    if (m.progress >= m.target) {
+      m.done = true;
+      g.coins += m.reward;
+      toast(g, `Nhiệm vụ: ${m.text} +${m.reward} xu`, 'good');
+      g.events.push({ type: 'mission', mission: m });
+    }
+  }
 }
 
 function crash(g, key) {
@@ -162,15 +235,19 @@ export function step(g, input, dtRaw) {
   updateEntities(g, dt);
   checkCollisions(g);
   spawn(g, dt);
+  updateMissions(g);
   g.entities = g.entities.filter((e) => !e.dead && e.y < VIEW.h + 240 && e.y > SPAWN_Y - 400);
   return g;
 }
 
 function updatePlayer(g, input, dt) {
   const prevX = g.x;
-  g.braking = !!input.brake;
+  // Đang làm câu đố khi chờ đèn đỏ: xe tự đứng yên tới lúc đèn xanh.
+  if (g.holdFor != null && !g.entities.some((e) => e.id === g.holdFor && e.red)) g.holdFor = null;
+  const brake = !!input.brake || g.holdFor != null;
+  g.braking = brake;
   const limit = g.onSidewalk ? SIDEWALK_SPEED : g.cruise;
-  if (input.brake) g.speed = Math.max(0, g.speed - BRAKE * dt);
+  if (brake) g.speed = Math.max(0, g.speed - BRAKE * dt);
   else if (g.speed > limit) g.speed = Math.max(limit, g.speed - BRAKE * dt);
   else g.speed = Math.min(limit, g.speed + ACCEL * dt);
 
@@ -216,7 +293,7 @@ function updatePlayer(g, input, dt) {
 
   const dy = g.speed * dt;
   g.distance += dy;
-  g.score += dy / 10;
+  g.score += (dy / 10) * g.combo;
   g.vx = (g.x - prevX) / dt; // để vẽ xe nghiêng khi lách
 }
 
@@ -272,7 +349,22 @@ function updateEntities(g, dt) {
 function passLine(g, e, prevY) {
   const front = playerFront();
   if (e.type === 'light') {
-    if (e.red && g.speed < 8 && e.y < front && e.y > front - 140) e.waited = true;
+    if (e.red && g.speed < 8 && e.y < front && e.y > front - 140) {
+      e.waited = true;
+      if (!e.quizAsked) {
+        // Đang chờ đèn đỏ: mở câu đố luật, giữ đèn đỏ đủ lâu để đọc và trả lời.
+        e.quizAsked = true;
+        e.redUntil = Math.max(e.redUntil, g.t + 9);
+        g.quiz = { light: e.id };
+        g.holdFor = e.id;
+        g.events.push({ type: 'quiz', light: e.id });
+      }
+    }
+    // Đèn chuyển xanh mà chưa trả lời thì đóng câu đố.
+    if (!e.red && g.quiz?.light === e.id) {
+      g.quiz = null;
+      g.events.push({ type: 'quiz_timeout' });
+    }
     if (prevY < front && e.y >= front) {
       if (e.red && !g.onSidewalk) mistake(g, 'red_light');
       else if (e.waited) bonus(g, 'red_light');

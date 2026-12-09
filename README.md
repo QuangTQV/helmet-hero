@@ -35,6 +35,8 @@ Yêu cầu: Node.js 22 trở lên (chỉ để chạy máy chủ thử và test)
 | Lách trái / phải | Nghiêng tới đâu, xe tới đó | Chạm nửa trái / phải màn hình | ← → hoặc A D |
 | Phanh | Giữ ngón tay trên màn hình | Giữ nút PHANH | ↓, S hoặc Space |
 | Tạm dừng | Nút ❚❚ | Nút ❚❚ | Esc hoặc P |
+| Trả lời câu đố | Chạm đáp án | Chạm đáp án | Phím 1, 2, 3 |
+| Bật/tắt âm thanh | Màn chính hoặc tạm dừng | Màn chính hoặc tạm dừng | M |
 
 Khi chọn chơi bằng nghiêng máy, game đếm ngược 3 giây để lấy tư thế cầm máy hiện tại làm vị trí giữa. Máy thẳng thì xe ở giữa đường, nghiêng tới đâu xe tới đó; tam giác vàng trên mặt đường chỉ vị trí đang hướng tới. Nghiêng gần đúng một làn thì xe được hút nhẹ vào giữa làn đó. Camera không nghiêng theo máy (tránh chóng mặt) và chỉ bám theo xe một nửa, nên luôn thấy xe di chuyển và thấy các làn bên cạnh. Có 3 mức độ nhạy (Thấp, Vừa, Cao) ở màn hình chính và màn tạm dừng, cùng nút "Đặt lại tư thế giữa" khi đổi tư thế cầm máy. iPhone sẽ hỏi quyền dùng cảm biến chuyển động. Nếu máy không có cảm biến hoặc bạn không cho phép, game tự chuyển sang chơi bằng chạm.
 
@@ -55,7 +57,14 @@ Khi chọn chơi bằng nghiêng máy, game đếm ngược 3 giây để lấy 
 
 Điểm cơ bản tăng theo quãng đường. Xe khác cũng dừng trước đèn đỏ và vạch có người đi bộ, nên hàng xe đang dừng là tín hiệu để bạn chuẩn bị phanh.
 
-Nội dung luật nằm trong [src/rules.js](src/rules.js). Câu chữ cố ý không nêu mức phạt cụ thể, vì mức phạt thay đổi theo từng nghị định. Trước khi phát hành rộng hoặc đưa vào trường học, nên nhờ giáo viên dạy lái xe hoặc luật sư rà lại.
+### Chuỗi, nhiệm vụ, câu đố
+
+- **Chuỗi đi đúng luật:** mỗi lần làm đúng (dừng đèn đỏ, nhường người đi bộ, nhường xe cứu thương, trả lời đúng câu đố) tăng hệ số lên ×2, ×3…, tối đa ×5. Hệ số nhân cả điểm thưởng lẫn điểm quãng đường. Mắc lỗi bất kỳ là chuỗi về ×1.
+- **Nhiệm vụ:** mỗi ván có 3 nhiệm vụ ngẫu nhiên, ví dụ "Dừng đúng 2 đèn đỏ" hay "Đi 300 m liên tục không mắc lỗi". Hoàn thành thì được xu. Xu cộng dồn qua các ván và hiện ở màn hình chính; xu không mua bán, không đổi ra tiền.
+- **Câu đố khi chờ đèn đỏ:** dừng đúng trước đèn đỏ thì hiện một câu hỏi luật có 3 đáp án, xe tự đứng chờ tới khi đèn xanh. Trả lời đúng được **+60** (nhân chuỗi), thêm 2 xu và đèn xanh sớm hơn. Trả lời sai không bị trừ điểm, game hiện giải thích để học.
+- **Âm thanh** tổng hợp bằng WebAudio, không dùng file: tiếng máy theo tốc độ, còi cứu thương to dần khi tới gần, còi xe xung quanh, hiệu ứng và nhạc nền nhẹ.
+
+Nội dung luật nằm trong [src/rules.js](src/rules.js), câu hỏi trong [src/questions.js](src/questions.js) (bám theo Luật Trật tự, an toàn giao thông đường bộ 2024). Câu chữ cố ý không nêu mức phạt cụ thể, vì mức phạt thay đổi theo từng nghị định. Trước khi phát hành rộng hoặc đưa vào trường học, nên nhờ giáo viên dạy lái xe hoặc luật sư rà lại.
 
 ## Cấu trúc
 
@@ -63,7 +72,9 @@ Nội dung luật nằm trong [src/rules.js](src/rules.js). Câu chữ cố ý k
 index.html            Khung trang và các màn hình (bắt đầu, hiệu chỉnh, tạm dừng, kết thúc)
 style.css             Giao diện các màn hình
 src/game.js           Toàn bộ logic: di chuyển, sinh xe, đèn, va chạm, chấm điểm (không đụng DOM)
-src/rules.js          Nội dung luật, lời khuyên, điểm thưởng/phạt
+src/rules.js          Nội dung luật, lời khuyên, điểm thưởng/phạt, chuỗi, nhiệm vụ
+src/questions.js      Câu hỏi luật hiện khi chờ đèn đỏ
+src/audio.js          Âm thanh tổng hợp bằng WebAudio
 src/world.js          Dựng cảnh 3D từ trạng thái game: phố, xe, ánh sáng, camera, hiệu ứng
 src/models.js         Mô hình 3D và hoạ tiết (nhà ống, xe, người…) dựng bằng code
 src/hud.js            Bảng điểm, thông báo, đồng hồ tốc độ (lớp 2D phủ trên cảnh 3D)
@@ -86,8 +97,9 @@ Trên điện thoại có thể chọn "Thêm vào màn hình chính" để mở
 
 ## Hướng phát triển
 
-- Âm thanh: còi xe, còi cứu thương, tiếng động cơ.
 - Thêm tình huống: biển cấm rẽ, đường một chiều, xe tải điểm mù, trời mưa, buổi tối phải bật đèn.
-- Chế độ ôn thi lý thuyết bằng lái xe máy: câu hỏi xen giữa các ván, ví dụ lúc dừng đèn đỏ.
+- Chế độ "Về kịp giờ": đếm ngược thời gian về nhà, cân bằng giữa vội và đúng luật.
+- Dùng xu để mở khoá màu xe, mũ bảo hiểm (chỉ trang trí, không bán).
+- Chế độ ôn thi lý thuyết bằng lái xe máy với bộ câu hỏi đầy đủ hơn.
 - Bảng xếp hạng theo lớp hoặc trường, phục vụ cuộc thi an toàn giao thông.
 - Đóng gói thành app Android và iOS khi bản web đã được kiểm chứng.

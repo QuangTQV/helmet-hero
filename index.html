@@ -18,6 +18,13 @@
     <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
     <button id="brakeBtn" class="brake hidden" aria-label="Phanh">PHANH</button>
 
+    <div id="quiz" class="quiz hidden" role="dialog" aria-live="polite" aria-label="Câu hỏi luật khi chờ đèn đỏ">
+      <div class="quiz-head"><span>Chờ đèn đỏ · Câu hỏi luật</span><span id="quizTimer"></span></div>
+      <p id="quizQ" class="quiz-q"></p>
+      <div id="quizOpts" class="quiz-opts"></div>
+      <p id="quizWhy" class="quiz-why hidden"></p>
+    </div>
+
     <section id="start" class="screen">
       <img class="logo" src="icon.svg" alt="" width="88" height="88" />
       <h1>Helmet Hero</h1>
@@ -32,6 +39,8 @@
       </div>
       <p class="keys">Máy tính: ← → chuyển làn, ↓ hoặc Space để phanh</p>
       <p id="bestStart" class="best"></p>
+      <p id="coinsStart" class="coins"></p>
+      <button class="sound-btn" data-sound aria-pressed="true">Âm thanh: Bật</button>
       <p class="warn">Không chơi khi đang lái xe.</p>
     </section>
 
@@ -49,6 +58,7 @@
       </div>
       <div class="actions">
         <button id="resumeBtn" class="btn primary">Chơi tiếp</button>
+        <button class="btn" data-sound aria-pressed="true">Âm thanh: Bật</button>
         <button id="recenterBtn" class="btn">Đặt lại tư thế giữa</button>
         <button id="quitBtn" class="btn">Về màn hình chính</button>
       </div>
@@ -62,6 +72,8 @@
         <div><span id="overGood">0</span><small>lần đi đúng luật</small></div>
       </div>
       <p id="overBest" class="best"></p>
+      <h3>Nhiệm vụ <span id="overCoins" class="coins"></span></h3>
+      <ul id="overMissions" class="missions"></ul>
       <h3 id="mistakesTitle">Lỗi cần nhớ</h3>
       <ul id="mistakes" class="mistakes"></ul>
       <div class="actions">
