@@ -2,7 +2,7 @@
 // Logic game vẫn là 2D (px logic); ở đây chỉ đổi toạ độ sang mét và vẽ.
 
 import * as THREE from '../vendor/three/three.module.js';
-import { PLAYER, PX_PER_M, ROAD, VIEW } from './game.js';
+import { J_H, PLAYER, PX_PER_M, ROAD, VIEW } from './game.js';
 import * as Mo from './models.js';
 
 const toX = (x) => (x - VIEW.w / 2) / PX_PER_M;
@@ -15,6 +15,9 @@ const FAR = -110;
 const LEN = NEAR - FAR;
 const BLD = 5; // bề ngang một căn nhà ống
 const SEG = 6; // khoảng cách các ô đồ vật trên vỉa hè
+const J_LEN = J_H / PX_PER_M; // bề rộng đường ngang tại giao lộ (m)
+const J_WALK = 2.5; // vỉa hè hai bên đường ngang
+const J_ROAD = 70; // chiều dài đường ngang dựng ra mỗi bên
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -78,6 +81,62 @@ export function createWorld(canvas) {
     curb.position.set(side * (ROAD_HALF + 0.12), 0.085, (NEAR + FAR) / 2);
     curb.receiveShadow = true;
     scene.add(curb);
+  }
+
+  // Nền đất dưới cùng, để chỗ hở giữa các dãy nhà (góc giao lộ) không lộ khoảng trống.
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), Mo.mat('#8a7e6c', { roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(0, -0.03, -40);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ---------- ngã ba, ngã tư ----------
+  const asphalt = Mo.mat('#4a4d53', { roughness: 0.92 });
+  const jWalkMat = Mo.mat('#c4b293', { roughness: 0.95 });
+  const dashMat = Mo.mat('#e8e8e2', { roughness: 0.6 });
+  const coreGeo = new THREE.PlaneGeometry(ROAD_HALF * 2, J_LEN);
+  const sideRoadGeo = new THREE.BoxGeometry(J_ROAD, 0.18, J_LEN);
+  const sideWalkGeo = new THREE.BoxGeometry(J_ROAD, 0.2, J_WALK);
+  const dashGeo = new THREE.PlaneGeometry(2, 0.14);
+
+  /** Giao lộ: lòng đường không vạch chia làn, đường nhánh có vỉa hè, vạch giữa và dãy nhà hai bên. */
+  function junctionModel(kind, seed) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(coreGeo, asphalt);
+    core.rotation.x = -Math.PI / 2;
+    core.position.y = 0.008;
+    core.receiveShadow = true;
+    g.add(core);
+    const sides = kind === 'cross' ? [-1, 1] : kind === 'left' ? [-1] : [1];
+    for (const s of sides) {
+      const road = new THREE.Mesh(sideRoadGeo, asphalt);
+      road.position.set(s * (ROAD_HALF - 0.02 + J_ROAD / 2), 0.09, 0);
+      road.receiveShadow = true;
+      g.add(road);
+      for (let k = 0; k < 10; k++) {
+        const d = new THREE.Mesh(dashGeo, dashMat);
+        d.rotation.x = -Math.PI / 2;
+        d.position.set(s * (ROAD_HALF + 3 + k * 5), 0.185, 0);
+        g.add(d);
+      }
+      for (const dz of [-1, 1]) {
+        const w = new THREE.Mesh(sideWalkGeo, jWalkMat);
+        w.position.set(s * (ROAD_HALF + J_ROAD / 2), 0.1, dz * (J_LEN / 2 + J_WALK / 2));
+        w.receiveShadow = true;
+        g.add(w);
+        // Dãy nhà dọc đường nhánh, mặt tiền quay vào đường nhánh.
+        for (let k = 0; k < 8; k++) {
+          const v = Mo.buildingVariant(Math.floor(Mo.hash(seed * 7 + k, s * 3 + dz + 20) * 1000), 0);
+          const b = new THREE.Mesh(v.geometry, v.material);
+          b.position.set(s * (FRONT + 8 + 2.45 + k * 5), v.height / 2 + 0.16, dz * (J_LEN / 2 + J_WALK + 4));
+          b.rotation.y = dz < 0 ? -Math.PI / 2 : Math.PI / 2;
+          b.receiveShadow = true;
+          b.castShadow = false;
+          g.add(b);
+        }
+      }
+    }
+    return g;
   }
 
   // ---------- bể chứa đối tượng dùng lại (tránh tạo/huỷ mỗi khung hình) ----------
@@ -202,6 +261,15 @@ export function createWorld(canvas) {
         return Mo.pedestrianModel(e.color, e.hat);
       case 'light':
         return Mo.trafficLightModel();
+      case 'junction':
+        return junctionModel(e.kind, e.id);
+      case 'crosser': {
+        const o = e.kind === 'car'
+          ? Mo.carModel(e.color, e.variant ?? 'sedan', e.h / PX_PER_M, e.w / PX_PER_M)
+          : Mo.motoModel(e.color, e.helmet ?? '#f8fafc', e.shirt ?? '#475569', e.load ?? 'none');
+        o.rotation.y = e.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+        return o;
+      }
       case 'pothole':
       case 'puddle':
       case 'crossing': {
@@ -337,6 +405,14 @@ export function createWorld(canvas) {
     sun.target.position.set(px, 0, -10);
     sun.position.set(px - 14, 12 + elev * 18, -10 - 16);
 
+    // Giao lộ đang thấy: chừa chỗ cho đường nhánh (không đặt nhà, cây, cột ở đó).
+    const junctions = [];
+    for (const e of g.entities) {
+      if (e.type === 'junction') junctions.push({ z: toZ(e.y), left: e.kind !== 'right', right: e.kind !== 'left' });
+    }
+    const nearJunction = (z, side, pad) =>
+      junctions.some((j) => (side == null || (side < 0 ? j.left : j.right)) && Math.abs(z - j.z) < J_LEN / 2 + J_WALK + pad);
+
     // Nhà ống hai bên.
     for (const row of buildings) {
       for (const slot of row) slot.m.visible = slot.aw.visible = false;
@@ -355,6 +431,7 @@ export function createWorld(canvas) {
           slot.aw.material = Mo.awningMaterial(Math.floor(Mo.hash(i, sideIdx + 5) * 100));
         }
         const z = distM - i * BLD;
+        if (nearJunction(z, slot.side, 2.45)) continue;
         slot.m.visible = true;
         slot.m.position.set(slot.side * (FRONT + 4), slot.h / 2 + 0.16, z);
         if (slot.hasAwning) {
@@ -376,6 +453,7 @@ export function createWorld(canvas) {
       const z = distM - i * SEG;
       for (const side of [-1, 1]) {
         const s = side < 0 ? 0 : 1;
+        if (nearJunction(z, side, 0.4)) continue;
         if ((i + s * 2) % 4 === 0) {
           const o = lamps.take();
           o.position.set(side * (ROAD_HALF + 0.4), 0.16, z);
@@ -392,7 +470,7 @@ export function createWorld(canvas) {
           o.position.set(side * (ROAD_HALF + 0.55), 0.16, z);
           const w = wiresAlong.take();
           w.position.set(side * (ROAD_HALF + 0.55), 0, z);
-          if (s === 0 && i % 10 === 0) wiresAcross.take().position.set(0, 0, z);
+          if (s === 0 && i % 10 === 0 && !nearJunction(z, null, 0)) wiresAcross.take().position.set(0, 0, z);
           continue;
         }
         const r = Mo.hash(i, s + 1);
@@ -422,14 +500,18 @@ export function createWorld(canvas) {
         o = build(e);
         if (!o) continue;
         o.traverse((c) => {
-          if (c.isMesh && c.castShadow !== false && !['pothole', 'puddle', 'crossing'].includes(e.type)) c.castShadow = true;
+          if (c.isMesh && c.castShadow !== false && !['pothole', 'puddle', 'crossing', 'junction'].includes(e.type)) c.castShadow = true;
         });
         objects.set(e.id, o);
         scene.add(o);
       }
       seen.add(e.id);
       const z = toZ(e.y);
-      o.position.set(e.type === 'light' || e.type === 'crossing' ? 0 : toX(e.x), 0, z);
+      o.position.set(['light', 'crossing', 'junction'].includes(e.type) ? 0 : toX(e.x), 0, z);
+      if (e.type === 'car' || e.type === 'moto') {
+        // Xe vừa rẽ từ đường nhánh vào: quay dần về hướng đường chính.
+        o.rotation.y *= Math.exp(-dt * 6);
+      }
       if (e.type === 'moto') {
         o.rotation.z = Math.cos(g.t * 2 + e.id) * 0.04;
       } else if (e.type === 'pedestrian') {

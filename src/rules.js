@@ -46,6 +46,7 @@ export const BONUSES = {
   crossing: { text: 'Giảm tốc nhường người đi bộ', points: 40 },
   ambulance: { text: 'Nhường đường xe cứu thương', points: 50 },
   quiz: { text: 'Trả lời đúng', points: 60 },
+  junction: { text: 'Giảm tốc qua giao lộ', points: 40 },
 };
 
 export const INFO = {
@@ -54,6 +55,10 @@ export const INFO = {
   bus: 'Xe buýt dừng đón khách, chú ý',
   crossing: 'Vạch người đi bộ phía trước, giảm tốc',
   light: 'Đèn đỏ phía trước, chuẩn bị dừng',
+  /** name: 'Ngã tư' | 'Ngã ba'; rightRoad: có đường nhánh bên phải (phải nhường xe từ bên phải). */
+  junctionLight: (name) => `${name} có đèn đỏ phía trước, chuẩn bị dừng`,
+  junction: (name, rightRoad) =>
+    rightRoad ? `${name} không đèn: giảm tốc, nhường xe bên phải` : `${name} phía trước: giảm tốc, quan sát`,
 };
 
 /** Gom lỗi theo loại để hiện ở màn kết thúc: lỗi luật trước, nhiều lần trước. */
@@ -79,5 +84,6 @@ export const MISSIONS = [
   { metric: 'clean', targets: [300, 500], text: (n) => `Đi ${n} m liên tục không mắc lỗi`, reward: 20 },
   { metric: 'distance', targets: [600, 1000], text: (n) => `Đi được ${n} m`, reward: 10 },
   { metric: 'quiz', targets: [1, 2], text: (n) => `Trả lời đúng ${n} câu hỏi luật`, reward: 15 },
+  { metric: 'junction', targets: [1, 2], text: (n) => `Giảm tốc qua ${n} giao lộ không đèn`, reward: 15 },
   { metric: 'combo', targets: [3, 4], text: (n) => `Đạt chuỗi ×${n}`, reward: 20 },
 ];

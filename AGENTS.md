@@ -50,6 +50,7 @@ Sau khi sửa phần hiển thị hoặc điều khiển, mở game thật (gi�
 - Cảm biến nghiêng chỉ chạy trên HTTPS. iPhone cần gọi `DeviceOrientationEvent.requestPermission()` ngay trong sự kiện bấm nút.
 - Giữ game mượt trên điện thoại tầm trung: không tạo mô hình hay vật liệu mới mỗi khung hình. `main.js` đo tốc độ khung hình và gọi `world.lowerQuality()` khi máy chậm.
 - Nâng Three.js: tải gói `three` từ npm, nén `build/three.core.js` và `build/three.module.js` bằng terser (`--module --compress --mangle`) rồi chép đè vào `vendor/three/`.
+- Giao lộ: thực thể `junction` (`kind`: `cross` | `left` | `right` = phía có đường nhánh; `light`: id đèn hoặc null) sinh xe đường ngang `crosser` (`dir` = 1 đi sang phải ở nửa gần, -1 đi sang trái ở nửa xa). Đường chính là đường một chiều; ở ngã ba xe nhánh rẽ nhập vào đường chính bằng cách đổi `type` thành `car`/`moto`. Không đèn thì xe bên phải được đi trước (đúng luật nhường bên phải). `world.js` dựng đường nhánh trong `junctionModel()` và bỏ nhà, cây, cột chỗ miệng đường.
 - Luồng câu đố: `passLine()` thấy xe đứng chờ đèn đỏ thì đặt `g.quiz` và `g.holdFor` (xe tự phanh tới khi đèn đó xanh) rồi phát sự kiện `quiz`; `main.js` hiện thẻ câu hỏi và gọi `answerQuiz(g, đúng/sai)`.
 - localStorage: `helmet-hero:best` (điểm cao), `helmet-hero:coins` (xu), `helmet-hero:muted` (tắt tiếng).
 - CI ở `.github/workflows/ci.yml` chạy test và đăng lên GitHub Pages khi push lên `main`.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAYER, VIEW, addEntity, answerQuiz, createGame, laneX, step } from '../src/game.js';
+import { J_H, PLAYER, ROAD, VIEW, addEntity, answerQuiz, createGame, laneX, step } from '../src/game.js';
 import { summarizeMistakes } from '../src/rules.js';
 import { rollDeg } from '../src/input.js';
 
@@ -229,4 +229,83 @@ test('bộ câu hỏi hợp lệ; xáo đáp án vẫn giữ đúng đáp án đ
     assert.ok(d.index > 1);
     assert.equal(d.options[d.correct], QUESTIONS[d.index].a[0]);
   }
+});
+
+/** Ngã tư đặt sẵn ngay trước mặt người chơi. */
+function junctionAhead(g, props = {}) {
+  return addEntity(g, 'junction', { x: VIEW.w / 2, y: front - 260 - J_H / 2, kind: 'cross', light: null, nextCross: 1e9, ...props });
+}
+function crosserAt(g, j, dir, x) {
+  return addEntity(g, 'crosser', {
+    kind: 'moto', dir, junction: j.id, w: 42, h: 22, x, y: j.y + (dir * J_H) / 4, vx: dir * 200, turnX: null, color: '#000',
+  });
+}
+
+test('ngã tư có đèn: xe đường ngang chạy khi đèn đỏ, đèn chỉ xanh khi giao lộ trống', () => {
+  const g = quietGame();
+  g.speed = 0;
+  const light = addEntity(g, 'light', { x: VIEW.w / 2, y: front - 80, redUntil: 6, red: true });
+  const j = addEntity(g, 'junction', { x: VIEW.w / 2, y: light.y - 10 - J_H / 2, kind: 'cross', light: light.id, nextCross: 0 });
+  light.junction = j.id;
+  run(g, 3, braking);
+  assert.ok(g.entities.some((e) => e.type === 'crosser'), 'có xe chạy ngang');
+  // Đúng lúc hết giờ đỏ mà vẫn còn xe trong giao lộ thì đèn giữ đỏ.
+  g.t = 6.01;
+  const c = crosserAt(g, j, 1, VIEW.w / 2);
+  c.entered = true;
+  step(g, braking, 1 / 60);
+  assert.equal(light.red, true);
+  run(g, 3, braking);
+  assert.equal(light.red, false);
+});
+
+test('ngã tư không đèn: xe bên trái nhường người chơi, xe bên phải được đi trước', () => {
+  const g = quietGame();
+  run(g, 2); // đang chạy ~200 px/s
+  const j = junctionAhead(g);
+  const left = crosserAt(g, j, 1, ROAD.left - 60);
+  const right = crosserAt(g, j, -1, ROAD.right + 60);
+  step(g, idle, 1 / 60);
+  assert.ok(left.x <= ROAD.left - left.w / 2 - 5, 'xe bên trái dừng chờ');
+  assert.ok(right.x < ROAD.right + 60, 'xe bên phải đi tiếp');
+});
+
+test('giảm tốc qua giao lộ không đèn được thưởng; lao nhanh vào xe đang qua thì va chạm', () => {
+  const g = quietGame();
+  run(g, 2);
+  junctionAhead(g);
+  run(g, 1, braking);
+  run(g, 3);
+  assert.ok(g.bonuses.some((b) => b.key === 'junction'));
+
+  const h = quietGame();
+  run(h, 3);
+  const j = junctionAhead(h);
+  const c = crosserAt(h, j, -1, h.x + 10);
+  c.entered = true;
+  c.vx = -1; // gần như đứng giữa đường
+  run(h, 2);
+  assert.equal(h.hearts, 2);
+  assert.ok(!h.bonuses.some((b) => b.key === 'junction'));
+});
+
+test('ngã ba: xe từ đường nhánh rẽ nhập vào đường chính', () => {
+  const g = quietGame();
+  g.speed = 0;
+  const j = addEntity(g, 'junction', { x: VIEW.w / 2, y: 150, kind: 'left', light: null, nextCross: 1e9 });
+  const c = crosserAt(g, j, 1, -40);
+  c.turnX = laneX(0);
+  run(g, 3, braking);
+  assert.equal(c.type, 'moto');
+  assert.ok(Math.abs(c.x - laneX(0)) < 6);
+  assert.ok(c.speed > 0);
+});
+
+test('ở miệng đường nhánh không bị tính leo vỉa hè', () => {
+  const g = quietGame();
+  g.speed = 0;
+  addEntity(g, 'junction', { x: VIEW.w / 2, y: PLAYER.y, kind: 'left', light: null, nextCross: 1e9 });
+  g.x = ROAD.left - 10;
+  step(g, braking, 1 / 60);
+  assert.ok(!g.mistakes.some((m) => m.key === 'sidewalk'));
 });

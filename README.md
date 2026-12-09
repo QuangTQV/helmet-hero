@@ -46,7 +46,8 @@ Khi chọn chơi bằng nghiêng máy, game đếm ngược 3 giây để lấy 
 
 | Tình huống | Làm đúng | Làm sai |
 |---|---|---|
-| Đèn đỏ | Dừng trước vạch, chờ đèn xanh: **+50** | Vượt đèn đỏ: **−100** (lỗi luật) |
+| Ngã ba, ngã tư có đèn | Dừng trước vạch, chờ đèn xanh: **+50**. Xe đường ngang chạy khi đèn của bạn đỏ; đèn chỉ xanh khi giao lộ đã trống | Vượt đèn đỏ: **−100** (lỗi luật), dễ đâm xe đang chạy ngang |
+| Ngã ba, ngã tư không đèn | Giảm tốc, nhường xe đến từ bên phải: **+40**. Xe từ bên trái sẽ nhường bạn | Lao nhanh vào giao lộ: va chạm xe đang qua, mất mũ |
 | Vạch người đi bộ | Giảm tốc khi qua vạch: **+40** | Tông người đi bộ: **−150**, mất mũ (lỗi luật) |
 | Xe cứu thương phía sau | Tránh sang làn khác: **+50** | Chắn đường: **−80** (lỗi luật) |
 | Vỉa hè | Đi trong lòng đường | Leo vỉa hè: **−50** (lỗi luật), xe chậm hẳn |

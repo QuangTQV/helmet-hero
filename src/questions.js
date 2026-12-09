@@ -139,6 +139,16 @@ export const QUESTIONS = [
     why: 'Người lái xe máy không được kéo, đẩy xe khác hay vật khác vì dễ mất lái.',
   },
   {
+    q: 'Tới ngã tư không có đèn, không có biển báo, không có vòng xuyến, bạn nhường xe nào?',
+    a: ['Xe đi đến từ bên phải', 'Xe đi đến từ bên trái', 'Xe nào nhỏ hơn'],
+    why: 'Tại nơi giao nhau không có vòng xuyến và không có báo hiệu, phải nhường đường cho xe đi đến từ bên phải.',
+  },
+  {
+    q: 'Khi đến gần ngã ba, ngã tư, bạn nên làm gì?',
+    a: ['Giảm tốc độ, quan sát và nhường đường theo quy định', 'Bấm còi rồi đi nhanh qua', 'Giữ nguyên tốc độ nếu mình đi đường lớn'],
+    why: 'Đến gần nơi giao nhau phải giảm tốc độ, quan sát các hướng và nhường đường theo quy định.',
+  },
+  {
     q: 'Tới vòng xuyến có biển báo đi theo vòng xuyến, bạn nhường xe nào?',
     a: ['Xe đi đến từ bên trái', 'Xe đi đến từ bên phải', 'Không cần nhường'],
     why: 'Nơi có báo hiệu đi theo vòng xuyến phải nhường đường cho xe đi bên trái.',

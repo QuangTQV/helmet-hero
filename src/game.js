@@ -15,6 +15,8 @@ export const PLAYER = { y: VIEW.h - 110, w: 22, h: 44 };
 export const PX_PER_M = 25;
 /** Vật thể mới xuất hiện cách xe người chơi khoảng 44 m phía trước (góc nhìn 3D thấy xa). */
 export const SPAWN_Y = PLAYER.y - 1100;
+/** Bề rộng đường cắt ngang tại ngã ba, ngã tư (8 m). */
+export const J_H = 200;
 export const toKmh = (pxPerSec) => Math.round((pxPerSec / PX_PER_M) * 3.6);
 
 const BASE_SPEED = 200; // ≈ 29 km/h
@@ -37,6 +39,7 @@ const SIZES = {
   pedestrian: { w: 16, h: 16 },
   light: { w: ROAD.right - ROAD.left, h: 8 },
   crossing: { w: ROAD.right - ROAD.left, h: 44 },
+  junction: { w: ROAD.right - ROAD.left, h: J_H },
 };
 const VEHICLES = new Set(['moto', 'car', 'bus', 'ambulance']);
 
@@ -172,7 +175,7 @@ export function answerQuiz(g, correct) {
   }
 }
 
-const BONUS_METRICS = ['red_light', 'crossing', 'ambulance', 'quiz'];
+const BONUS_METRICS = ['red_light', 'crossing', 'ambulance', 'quiz', 'junction'];
 
 function updateMissions(g) {
   for (const m of g.missions) {
@@ -287,7 +290,12 @@ function updatePlayer(g, input, dt) {
   }
   g.x = clamp(g.x, 6 + PLAYER.w / 2, VIEW.w - 6 - PLAYER.w / 2);
 
-  const offRoad = g.x - PLAYER.w / 2 < ROAD.left - 2 || g.x + PLAYER.w / 2 > ROAD.right + 2;
+  // Ở miệng đường nhánh của ngã ba, ngã tư thì không tính là leo vỉa hè.
+  const inSideRoad = g.entities.some(
+    (j) => j.type === 'junction' && Math.abs(j.y - PLAYER.y) < (j.h - PLAYER.h) / 2 &&
+      (g.x < VIEW.w / 2 ? j.kind !== 'right' : j.kind !== 'left'),
+  );
+  const offRoad = !inSideRoad && (g.x - PLAYER.w / 2 < ROAD.left - 2 || g.x + PLAYER.w / 2 > ROAD.right + 2);
   if (offRoad && !g.onSidewalk) mistake(g, 'sidewalk');
   g.onSidewalk = offRoad;
 
@@ -306,7 +314,12 @@ function updateEntities(g, dt) {
 
   for (const e of g.entities) {
     if (e.type === 'light') {
-      e.red = g.t < e.redUntil;
+      // Đèn chỉ chuyển xanh khi xe trên đường ngang đã đi hết khỏi giao lộ.
+      e.red = g.t < e.redUntil || (e.junction != null && junctionBusy(g, e.junction));
+    } else if (e.type === 'junction') {
+      updateJunction(g, e, dt);
+    } else if (e.type === 'crosser') {
+      updateCrosser(g, e, dt);
     } else if (e.type === 'crossing') {
       e.busy = g.entities.some(
         (p) => p.type === 'pedestrian' && p.crossing === e.id && p.x > ROAD.left - 4 && p.x < ROAD.right + 4,
@@ -333,7 +346,7 @@ function updateEntities(g, dt) {
       }
       // Không đâm vào xe phía trước cùng làn.
       for (const o of g.entities) {
-        if (o === e || !VEHICLES.has(o.type) || o.type === 'ambulance') continue;
+        if (o === e || (!VEHICLES.has(o.type) && o.type !== 'crosser') || o.type === 'ambulance') continue;
         const gap = top(e) - bottom(o);
         if (gap > -4 && gap < 22 && overlapX(e, e.x, o, o.x, 6)) e.speed = Math.min(e.speed, o.speed);
       }
@@ -342,7 +355,150 @@ function updateEntities(g, dt) {
     const prevY = e.y;
     e.y += (g.speed - e.speed) * dt;
     if (e.type === 'light' || e.type === 'crossing') passLine(g, e, prevY);
+    else if (e.type === 'junction') passJunction(g, e, prevY);
   }
+}
+
+// ---------- ngã ba, ngã tư ----------
+// Đường chính một chiều (cùng chiều người chơi). Đường ngang cắt qua giao lộ;
+// xe đi sang phải (dir = 1) chạy nửa gần người chơi, xe đi sang trái (dir = -1) chạy nửa xa.
+
+const byId = (g, id) => g.entities.find((e) => e.id === id);
+const leftRoad = (j) => j.kind !== 'right';
+const rightRoad = (j) => j.kind !== 'left';
+
+function junctionBusy(g, id) {
+  return g.entities.some((c) => c.type === 'crosser' && c.junction === id && c.entered && !c.cleared);
+}
+
+function updateJunction(g, j, dt) {
+  let open;
+  if (j.light != null) {
+    // Có đèn: xe đường ngang chỉ chạy khi đèn phía người chơi đang đỏ.
+    const light = byId(g, j.light);
+    open = light && g.t < light.redUntil - 2.2;
+  } else {
+    open = j.y + j.h / 2 < playerFront() - 10 && j.y > SPAWN_Y - 150;
+  }
+  if (!open) return;
+  j.nextCross -= dt;
+  if (j.nextCross > 0) return;
+  j.nextCross = j.light != null ? rand(g, 0.8, 1.6) : rand(g, 1.3, 2.8);
+  const dirs = [];
+  if (leftRoad(j)) dirs.push(1);
+  if (rightRoad(j)) dirs.push(-1);
+  const dir = pick(g, dirs);
+  const queued = g.entities.filter((c) => c.type === 'crosser' && c.junction === j.id && c.dir === dir && !c.entered).length;
+  if (queued < 3) spawnCrosser(g, j, dir);
+}
+
+function spawnCrosser(g, j, dir) {
+  const isCar = g.rng() < 0.35;
+  const variant = isCar ? pick(g, CAR_VARIANTS.filter((v) => v !== 'truck')) : null;
+  // Ngã ba thì xe từ đường nhánh phải rẽ nhập vào đường chính; ngã tư thì đa số đi thẳng.
+  const turn = j.kind !== 'cross' || g.rng() < 0.3;
+  addEntity(g, 'crosser', {
+    kind: isCar ? 'car' : 'moto',
+    dir,
+    junction: j.id,
+    w: isCar ? 78 : 42,
+    h: isCar ? 44 : 22,
+    x: dir > 0 ? -150 : VIEW.w + 150,
+    y: j.y + (dir * J_H) / 4,
+    vx: dir * (isCar ? rand(g, 150, 200) : rand(g, 170, 230)),
+    turnX: turn ? laneX(dir > 0 ? 0 : ROAD.lanes - 1) : null,
+    variant,
+    color: isCar ? (variant === 'taxi' ? '#f8fafc' : pick(g, CAR_COLORS)) : pick(g, MOTO_COLORS),
+    helmet: pick(g, HELMET_COLORS),
+    shirt: pick(g, SHIRT_COLORS),
+    load: isCar ? undefined : pick(g, MOTO_LOADS),
+  });
+}
+
+/** Xe đường ngang chưa vào giao lộ có phải chờ không. */
+function mustWait(g, c, j) {
+  if (!j) return false;
+  if (j.light != null) {
+    const light = byId(g, j.light);
+    return !light || g.t >= light.redUntil - 1.5;
+  }
+  // Không đèn: nhường xe đến từ bên phải. Xe từ bên trái người chơi (dir = 1) nhường người chơi;
+  // xe từ bên phải được đi trước, chỉ không lao vào khi người chơi đã sát giao lộ.
+  const front = playerFront();
+  const back = PLAYER.y + PLAYER.h / 2;
+  if (back < j.y - j.h / 2) return false;
+  if (front < j.y + j.h / 2) return true;
+  const eta = (front - (j.y + j.h / 2)) / Math.max(g.speed, 1);
+  return eta < (c.dir > 0 ? 2.5 : 1.0);
+}
+
+const rectsOverlap = (ax, ay, aw, ah, bx, by, bw, bh) =>
+  Math.abs(ax - bx) < (aw + bw) / 2 && Math.abs(ay - by) < (ah + bh) / 2;
+
+/** Phía trước xe đường ngang có vướng xe khác hoặc người chơi không. */
+function blockedAhead(g, c, nx, w = c.w, h = c.h) {
+  if (rectsOverlap(nx, c.y, w + 8, h, g.x, PLAYER.y, PLAYER.w, PLAYER.h + 6)) return true;
+  for (const o of g.entities) {
+    if (o === c) continue;
+    if (o.type === 'crosser') {
+      if (o.dir === c.dir && (o.x - c.x) * c.dir > 0 && Math.abs(o.y - c.y) < 20 && Math.abs(o.x - nx) < (o.w + w) / 2 + 8) return true;
+    } else if (VEHICLES.has(o.type) && rectsOverlap(nx, c.y, w, h, o.x, o.y, o.w, o.h - 4)) return true;
+  }
+  return false;
+}
+
+function updateCrosser(g, c, dt) {
+  const j = byId(g, c.junction);
+  if (c.dir > 0 ? c.x + c.w / 2 > ROAD.left : c.x - c.w / 2 < ROAD.right) c.entered = true;
+  if (c.dir > 0 ? c.x - c.w / 2 > ROAD.right : c.x + c.w / 2 < ROAD.left) c.cleared = true;
+  let step = c.vx * dt;
+  if (!c.entered && mustWait(g, c, j)) {
+    const stopX = c.dir > 0 ? ROAD.left - c.w / 2 - 6 : ROAD.right + c.w / 2 + 6;
+    step = c.dir * clamp((stopX - c.x) * c.dir, 0, Math.abs(step));
+  }
+  if (step && blockedAhead(g, c, c.x + step + c.dir * 6)) step = 0;
+  c.waiting = step === 0;
+  c.x += step;
+  if (c.turnX != null && (c.x - c.turnX) * c.dir >= 0) {
+    // Rẽ nhập vào đường chính khi chỗ đó trống.
+    const s = SIZES[c.kind];
+    if (!blockedAhead(g, c, c.turnX, s.w, s.h + 20)) {
+      Object.assign(c, { type: c.kind, x: c.turnX, w: s.w, h: s.h, turnX: null, cleared: true });
+      c.speed = c.baseSpeed = rand(g, 100, 150);
+    } else c.x -= step;
+  }
+  if (c.x < -220 || c.x > VIEW.w + 220) c.dead = true;
+}
+
+/** Qua giao lộ không đèn với tốc độ thấp thì được thưởng. */
+function passJunction(g, j, prevY) {
+  if (j.light != null) return;
+  const front = playerFront();
+  const bottom = j.y + j.h / 2;
+  if (bottom < front && bottom > front - 200 && g.speed <= 150) j.slowed = true;
+  if (prevY + j.h / 2 < front && bottom >= front && j.slowed && !j.hit) bonus(g, 'junction');
+}
+
+function spawnJunction(g, signal) {
+  const kind = pick(g, ['cross', 'cross', 'left', 'right']);
+  const name = kind === 'cross' ? 'Ngã tư' : 'Ngã ba';
+  let light = null;
+  if (signal) {
+    // Đèn đỏ kéo dài tới lúc xe tới gần vạch rồi thêm vài giây, để người chơi phải dừng chờ.
+    const travel = (PLAYER.y - SPAWN_Y) / Math.max(g.cruise, 150);
+    light = addEntity(g, 'light', { x: VIEW.w / 2, y: SPAWN_Y, redUntil: g.t + travel + rand(g, 2.5, 4.5), red: true });
+  }
+  const j = addEntity(g, 'junction', {
+    x: VIEW.w / 2,
+    y: light ? light.y - light.h / 2 - 6 - J_H / 2 : SPAWN_Y - J_H / 2,
+    kind,
+    light: light ? light.id : null,
+    nextCross: 0,
+  });
+  if (light) {
+    light.junction = j.id;
+    toast(g, INFO.junctionLight(name), 'info');
+  } else toast(g, INFO.junction(name, rightRoad(j)), 'warn');
 }
 
 /** Kiểm tra lúc vạch dừng / vạch người đi bộ đi qua đầu xe người chơi. */
@@ -398,8 +554,10 @@ function checkCollisions(g) {
       const c = g.entities.find((x) => x.id === e.crossing);
       if (c) c.hitPed = true;
       crash(g, 'pedestrian');
-    } else if (VEHICLES.has(e.type) && g.invuln === 0) {
+    } else if ((VEHICLES.has(e.type) || e.type === 'crosser') && g.invuln === 0) {
       e.done = true;
+      const j = e.junction != null && byId(g, e.junction);
+      if (j) j.hit = true;
       crash(g, 'crash');
     }
   }
@@ -423,7 +581,7 @@ function checkAmbulance(g, e) {
 /** Làn có trống ở mép trên màn hình không (tránh sinh đè lên nhau). */
 function laneFree(g, lane, space) {
   return !g.entities.some(
-    (e) => e.type !== 'light' && e.type !== 'crossing' && e.type !== 'pedestrian' &&
+    (e) => !['light', 'crossing', 'pedestrian', 'junction', 'crosser'].includes(e.type) &&
       laneOf(e.x) === lane && top(e) < SPAWN_Y + space,
   );
 }
@@ -477,20 +635,17 @@ function spawn(g, dt) {
   }
 
   if (g.nextEvent <= 0) {
-    const busy = g.entities.some((e) => e.type === 'light' || e.type === 'crossing' || e.type === 'ambulance');
+    const busy = g.entities.some((e) => ['light', 'crossing', 'ambulance', 'junction'].includes(e.type));
     if (busy || g.ambulanceAt != null) {
       g.nextEvent = 1;
       return;
     }
     g.nextEvent = rand(g, 7, 11);
     const r = g.rng();
-    if (r < 0.35) {
-      // Đèn đỏ kéo dài tới lúc xe tới gần vạch rồi thêm vài giây, để người chơi phải dừng chờ.
-      const travel = (PLAYER.y - SPAWN_Y) / Math.max(g.cruise, 150);
-      addEntity(g, 'light', { x: VIEW.w / 2, y: SPAWN_Y, redUntil: g.t + travel + rand(g, 2.5, 4.5), red: true });
-      toast(g, INFO.light, 'info');
-    } else if (r < 0.65) spawnCrossing(g);
-    else if (r < 0.85) {
+    if (r < 0.32) spawnJunction(g, true);
+    else if (r < 0.55) spawnCrossing(g);
+    else if (r < 0.72) spawnJunction(g, false);
+    else if (r < 0.88) {
       g.ambulanceAt = g.t + 1.6;
       toast(g, INFO.ambulance, 'warn');
       g.events.push({ type: 'siren' });
