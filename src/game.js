@@ -13,6 +13,8 @@ export const laneOf = (x) => clamp(Math.floor((x - ROAD.left) / LANE_W), 0, ROAD
 export const PLAYER = { y: VIEW.h - 110, w: 22, h: 44 };
 /** 25 px logic = 1 mét. */
 export const PX_PER_M = 25;
+/** Vật thể mới xuất hiện cách xe người chơi khoảng 44 m phía trước (góc nhìn 3D thấy xa). */
+export const SPAWN_Y = PLAYER.y - 1100;
 export const toKmh = (pxPerSec) => Math.round((pxPerSec / PX_PER_M) * 3.6);
 
 const BASE_SPEED = 200; // ≈ 29 km/h
@@ -160,7 +162,7 @@ export function step(g, input, dtRaw) {
   updateEntities(g, dt);
   checkCollisions(g);
   spawn(g, dt);
-  g.entities = g.entities.filter((e) => !e.dead && e.y < VIEW.h + 240 && e.y > -420);
+  g.entities = g.entities.filter((e) => !e.dead && e.y < VIEW.h + 240 && e.y > SPAWN_Y - 400);
   return g;
 }
 
@@ -226,7 +228,8 @@ function updateEntities(g, dt) {
         (p) => p.type === 'pedestrian' && p.crossing === e.id && p.x > ROAD.left - 4 && p.x < ROAD.right + 4,
       );
     } else if (e.type === 'pedestrian') {
-      if (g.t >= e.startAt) e.x += e.vx * dt;
+      // Người đi bộ bắt đầu sang đường khi vạch còn cách xe khoảng 12–20 m.
+      if (e.startAt != null ? g.t >= e.startAt : e.y > e.startY) e.x += e.vx * dt;
       if (e.x < -20 || e.x > VIEW.w + 20) e.dead = true;
     } else if (e.type === 'ambulance') {
       e.speed = g.speed + 190;
@@ -322,7 +325,7 @@ function checkAmbulance(g, e) {
 function laneFree(g, lane, space) {
   return !g.entities.some(
     (e) => e.type !== 'light' && e.type !== 'crossing' && e.type !== 'pedestrian' &&
-      laneOf(e.x) === lane && top(e) < space,
+      laneOf(e.x) === lane && top(e) < SPAWN_Y + space,
   );
 }
 
@@ -345,18 +348,18 @@ function spawn(g, dt) {
       const r = g.rng();
       if (r < 0.55) {
         addEntity(g, 'moto', {
-          x: laneX(lane) + rand(g, -10, 10), y: -40, speed: rand(g, 110, 185),
+          x: laneX(lane) + rand(g, -10, 10), y: SPAWN_Y, speed: rand(g, 110, 185),
           color: pick(g, MOTO_COLORS), helmet: pick(g, HELMET_COLORS), shirt: pick(g, SHIRT_COLORS),
           load: pick(g, MOTO_LOADS),
         });
       } else if (r < 0.9) {
         const variant = pick(g, CAR_VARIANTS);
         addEntity(g, 'car', {
-          x: laneX(lane), y: -60, speed: rand(g, 90, 165), variant,
+          x: laneX(lane), y: SPAWN_Y - 20, speed: rand(g, 90, 165), variant,
           color: variant === 'taxi' ? '#f8fafc' : pick(g, CAR_COLORS),
           ...(variant === 'truck' ? { h: 92, w: 46 } : {}),
         });
-      } else addEntity(g, 'bus', { x: laneX(lane), y: -90, speed: rand(g, 80, 110) });
+      } else addEntity(g, 'bus', { x: laneX(lane), y: SPAWN_Y - 50, speed: rand(g, 80, 110) });
     }
   }
 
@@ -365,7 +368,7 @@ function spawn(g, dt) {
     const lanes = freeLanes(g, 80);
     if (lanes.length > 1) {
       const type = g.rng() < 0.6 ? 'pothole' : 'puddle';
-      addEntity(g, type, { x: laneX(pick(g, lanes)) + rand(g, -12, 12), y: -30 });
+      addEntity(g, type, { x: laneX(pick(g, lanes)) + rand(g, -12, 12), y: SPAWN_Y });
     }
   }
 
@@ -383,7 +386,9 @@ function spawn(g, dt) {
     g.nextEvent = rand(g, 7, 11);
     const r = g.rng();
     if (r < 0.35) {
-      addEntity(g, 'light', { x: VIEW.w / 2, y: -20, redUntil: g.t + rand(g, 4, 6), red: true });
+      // Đèn đỏ kéo dài tới lúc xe tới gần vạch rồi thêm vài giây, để người chơi phải dừng chờ.
+      const travel = (PLAYER.y - SPAWN_Y) / Math.max(g.cruise, 150);
+      addEntity(g, 'light', { x: VIEW.w / 2, y: SPAWN_Y, redUntil: g.t + travel + rand(g, 2.5, 4.5), red: true });
       toast(g, INFO.light, 'info');
     } else if (r < 0.65) spawnCrossing(g);
     else if (r < 0.85) {
@@ -391,13 +396,13 @@ function spawn(g, dt) {
       toast(g, INFO.ambulance, 'warn');
       g.events.push({ type: 'siren' });
     } else if (laneFree(g, 3, 200)) {
-      addEntity(g, 'bus', { x: laneX(3), y: -90, speed: 90, stopFor: 3 });
+      addEntity(g, 'bus', { x: laneX(3), y: SPAWN_Y - 50, speed: 90, stopFor: 3 });
     }
   }
 }
 
 function spawnCrossing(g) {
-  const c = addEntity(g, 'crossing', { x: VIEW.w / 2, y: -30 });
+  const c = addEntity(g, 'crossing', { x: VIEW.w / 2, y: SPAWN_Y });
   const n = 1 + Math.floor(g.rng() * 3);
   for (let i = 0; i < n; i++) {
     const fromLeft = g.rng() < 0.5;
@@ -406,7 +411,7 @@ function spawnCrossing(g) {
       x: fromLeft ? ROAD.left - 10 : ROAD.right + 10,
       y: c.y + rand(g, -12, 12),
       vx: (fromLeft ? 1 : -1) * rand(g, 45, 65),
-      startAt: g.t + i * rand(g, 0.4, 1),
+      startY: PLAYER.y - rand(g, 300, 480) + i * 40,
       color: pick(g, SHIRT_COLORS),
       hat: g.rng() < 0.3,
     });

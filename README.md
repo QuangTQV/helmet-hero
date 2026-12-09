@@ -10,7 +10,14 @@ Game vui trước, dạy sau: luật giao thông nằm ngay trong lối chơi. �
 
 Game chạy thẳng trên trình duyệt, không cần cài đặt, không cần build, không có thư viện ngoài.
 
-Mọi hình ảnh đều vẽ bằng code: phố Việt Nam với hàng quán có mái hiên, vỉa hè lát gạch, cây xanh, cột điện với bó dây chằng chịt, xe máy đỗ trên vỉa hè, gánh hàng rong. Trên đường có xe con, SUV, taxi, xe tải, xe buýt, xe cứu thương, và xe máy chở người, thùng hàng hoặc bình nước. Trời chuyển dần từ chiều sang hoàng hôn rồi tối, khi đó đèn pha, đèn hậu và đèn đường sáng lên. Thêm `?t=120` vào cuối đường dẫn để xem ngay cảnh buổi tối khi thử nghiệm.
+Game dùng góc nhìn 3D từ phía sau người lái (thư viện Three.js, giấy phép MIT, để sẵn trong `vendor/three/`). Mọi mô hình và hoạ tiết đều dựng bằng code, không dùng ảnh hay mô hình tải về:
+- Phố Việt Nam với nhà ống có biển hiệu, ban công, cửa cuốn, mái hiên sọc; vỉa hè lát gạch, cây xanh, cột điện với bó dây vắt ngang đường, đèn đường, xe máy đỗ, gánh hàng có ô dù.
+- Trên đường có xe con, SUV, taxi, xe tải có bạt, xe buýt, xe cứu thương, và xe máy chở người, thùng hàng hoặc bình nước.
+- Có bóng đổ, sương xa, xe nghiêng khi lách.
+- Trời chuyển từ chiều sang hoàng hôn rồi tối; khi đó cửa sổ, biển hiệu, đèn pha, đèn hậu và đèn đường sáng lên.
+- Máy yếu (dưới khoảng 40 khung hình/giây) sẽ tự tắt bóng đổ và giảm độ phân giải.
+
+Thêm `?t=120` vào cuối đường dẫn để xem ngay cảnh buổi tối khi thử nghiệm.
 
 ```bash
 npm run dev          # http://localhost:5180
@@ -57,21 +64,23 @@ index.html            Khung trang và các màn hình (bắt đầu, hiệu ch�
 style.css             Giao diện các màn hình
 src/game.js           Toàn bộ logic: di chuyển, sinh xe, đèn, va chạm, chấm điểm (không đụng DOM)
 src/rules.js          Nội dung luật, lời khuyên, điểm thưởng/phạt
-src/render.js         Vẽ khung cảnh, hiệu ứng, ánh sáng chiều tối và bảng điểm
-src/sprites.js        Hình xe cộ, người, ổ gà… vẽ bằng code, lưu sẵn để vẽ nhanh
+src/world.js          Dựng cảnh 3D từ trạng thái game: phố, xe, ánh sáng, camera, hiệu ứng
+src/models.js         Mô hình 3D và hoạ tiết (nhà ống, xe, người…) dựng bằng code
+src/hud.js            Bảng điểm, thông báo, đồng hồ tốc độ (lớp 2D phủ trên cảnh 3D)
+vendor/three/         Three.js (bản nén sẵn, giấy phép MIT)
 src/input.js          Nghiêng máy, chạm, bàn phím
 src/main.js           Ghép mọi thứ, vòng lặp game, lưu điểm cao, chia sẻ
 test/game.test.js     Test logic bằng node --test
 scripts/serve.mjs     Máy chủ tĩnh để chạy thử
 ```
 
-Màn chơi là khung logic 360×640, tự co giãn theo màn hình. Logic game tách hẳn khỏi phần vẽ nên test được không cần trình duyệt.
+Logic game vẫn tính trên mặt phẳng 2D (khung 360 px ngang, 25 px = 1 m); `world.js` chỉ đổi sang mét để vẽ 3D. Nhờ tách hẳn logic khỏi phần vẽ, test chạy được không cần trình duyệt.
 
 ## Phát hành
 
 Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên GitHub Pages (có HTTPS, nên dùng được cảm biến nghiêng).
 
-Bật một lần: **Settings → Pages → Source: GitHub Actions**. GitHub Pages cho repo private cần gói trả phí. Nếu repo đang private, đổi sang public hoặc dùng dịch vụ khác như Netlify hay Cloudflare Pages. Với các dịch vụ đó, chỉ cần đăng các file `index.html`, `style.css`, `icon.svg`, `manifest.webmanifest` và thư mục `src/`.
+Bật một lần: **Settings → Pages → Source: GitHub Actions**. GitHub Pages cho repo private cần gói trả phí. Nếu repo đang private, đổi sang public hoặc dùng dịch vụ khác như Netlify hay Cloudflare Pages. Với các dịch vụ đó, chỉ cần đăng các file `index.html`, `style.css`, `icon.svg`, `manifest.webmanifest` và hai thư mục `src/`, `vendor/`.
 
 Trên điện thoại có thể chọn "Thêm vào màn hình chính" để mở game toàn màn hình như một app.
 

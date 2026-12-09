@@ -1,7 +1,8 @@
 // Ghép logic, hiển thị, điều khiển và các màn hình lại với nhau.
 
-import { VIEW, createGame, step } from './game.js';
-import { fx, render } from './render.js';
+import { createGame, step } from './game.js';
+import { createWorld } from './world.js';
+import { drawHud } from './hud.js';
 import { bindTouch, createInput, requestTiltPermission } from './input.js';
 import { summarizeMistakes } from './rules.js';
 
@@ -9,8 +10,10 @@ const BEST_KEY = 'helmet-hero:best';
 const $ = (id) => document.getElementById(id);
 
 const frame = $('frame');
-const canvas = $('game');
-const ctx = canvas.getContext('2d');
+const world = createWorld($('game'));
+const hudCanvas = $('hud');
+const hud = hudCanvas.getContext('2d');
+let hudH = 640;
 const input = createInput();
 bindTouch(frame, $('brakeBtn'), input);
 
@@ -18,17 +21,24 @@ let game = null;
 let mode = 'touch';
 let running = false;
 let paused = false;
-let last = 0;
+let last = performance.now();
+/** Cảnh phố chạy chậm phía sau màn hình chính. */
+const idle = createGame(1);
+idle.nextTraffic = idle.nextHazard = idle.nextEvent = Infinity;
 
 function resize() {
-  const scale = Math.min(window.innerWidth / VIEW.w, window.innerHeight / VIEW.h);
+  // Điện thoại: phủ kín màn hình. Máy tính: giữ khung dọc ở giữa.
+  const h = window.innerHeight;
+  const w = Math.min(window.innerWidth, Math.round(h * 0.62));
+  frame.style.width = `${w}px`;
+  frame.style.height = `${h}px`;
+  world.resize(w, h);
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  frame.style.width = `${VIEW.w * scale}px`;
-  frame.style.height = `${VIEW.h * scale}px`;
-  canvas.width = Math.round(VIEW.w * scale * dpr);
-  canvas.height = Math.round(VIEW.h * scale * dpr);
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  if (game) render(ctx, game, { dt: 0 });
+  const scale = w / 360;
+  hudH = h / scale;
+  hudCanvas.width = Math.round(w * dpr);
+  hudCanvas.height = Math.round(h * dpr);
+  hud.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -50,14 +60,12 @@ function start(selected) {
   input.reset();
   game = createGame();
   // ?t=120 để xem nhanh cảnh chiều tối khi thử nghiệm
-  game.t = Number(new URLSearchParams(location.search).get('t')) || 0;
+  game.t = game.t0 = Number(new URLSearchParams(location.search).get('t')) || 0;
   running = true;
   paused = false;
   show(null);
   $('pauseBtn').classList.remove('hidden');
   $('brakeBtn').classList.toggle('hidden', mode !== 'touch');
-  last = performance.now();
-  requestAnimationFrame(loop);
 }
 
 const HINTS = {
@@ -65,27 +73,51 @@ const HINTS = {
   touch: ['Chạm trái / phải để chuyển làn', 'Giữ nút PHANH để dừng'],
 };
 
+// Đo tốc độ khung hình vài giây đầu; máy chậm thì tự giảm chất lượng.
+let perfFrames = 0;
+let perfTime = 0;
+let lowered = false;
+
 function loop(now) {
-  if (!running) return;
-  const dt = (now - last) / 1000;
+  const raw = (now - last) / 1000;
+  const dt = Math.min(raw, 0.05);
   last = now;
-  if (!paused) {
+  if (!lowered && !document.hidden && raw < 0.5) {
+    perfFrames++;
+    perfTime += raw;
+    if (perfFrames === 120) {
+      if (perfTime / perfFrames > 1 / 40) {
+        world.lowerQuality();
+        lowered = true;
+      }
+      perfFrames = 0;
+      perfTime = 0;
+    }
+  }
+  if (running && !paused) {
     step(game, input.state, dt);
     input.consume();
     handleEvents();
+    if (game.over) {
+      running = false;
+      setTimeout(gameOver, 900);
+    }
   }
-  render(ctx, game, { hint: HINTS[mode], dt: paused ? 0 : dt });
-  if (game.over) {
-    running = false;
-    setTimeout(gameOver, 900);
-    return;
+  if (game) {
+    world.render(game, running && !paused ? dt : 0);
+  } else {
+    idle.distance += 140 * dt;
+    idle.speed = 140;
+    world.render(idle, dt);
   }
+  drawHud(hud, game, { H: hudH, hint: HINTS[mode] });
   requestAnimationFrame(loop);
 }
+requestAnimationFrame(loop);
 
 function handleEvents() {
   for (const e of game.events) {
-    fx(e, game);
+    world.fx(e, game);
     if (e.type === 'crash') navigator.vibrate?.(180);
     else if (e.type === 'mistake') navigator.vibrate?.(60);
     else if (e.type === 'siren') navigator.vibrate?.([80, 60, 80]);
@@ -164,7 +196,6 @@ function home() {
   game = null;
   $('pauseBtn').classList.add('hidden');
   $('brakeBtn').classList.add('hidden');
-  ctx.clearRect(0, 0, VIEW.w, VIEW.h);
   show('start');
 }
 
